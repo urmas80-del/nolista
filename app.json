@@ -8,6 +8,7 @@
     "scheme": "nolista",
     "userInterfaceStyle": "light",
     "android": {
+      "package": "com.greaturu.nolista",
       "adaptiveIcon": {
         "backgroundColor": "#F1F0EB",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -38,11 +39,33 @@
           "color": "#4C7A5E",
           "defaultChannel": "reminders"
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "ios": {
+      "bundleIdentifier": "com.greaturu.nolista"
+    },
+    "owner": "urmas80",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ac9521dd-ead3-4e88-9bad-4aae8d705c83"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ac9521dd-ead3-4e88-9bad-4aae8d705c83"
     }
   }
 }
