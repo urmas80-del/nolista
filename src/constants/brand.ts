@@ -36,7 +36,7 @@ export const DEFAULT_SKIN: SkinId = 'default';
 
 export const SKINS: Record<SkinId, { label: string; dark: boolean; colors: Palette }> = {
   bright: {
-    label: 'Bright',
+    label: 'Linen',
     dark: false,
     colors: {
       stone: '#FBF6EE',
@@ -64,7 +64,7 @@ export const SKINS: Record<SkinId, { label: string; dark: boolean; colors: Palet
     },
   },
   default: {
-    label: 'Default',
+    label: 'Cream',
     dark: false,
     colors: {
       stone: '#EFE2CC',
@@ -92,7 +92,7 @@ export const SKINS: Record<SkinId, { label: string; dark: boolean; colors: Palet
     },
   },
   darker: {
-    label: 'Darker',
+    label: 'Plum',
     dark: true,
     // Plum and gold, in the Alma tones: plum backgrounds (#241531 / #442c5c),
     // gold accents (#c99a6a / #dcb98f), cream text (#faf7f3).
@@ -122,7 +122,7 @@ export const SKINS: Record<SkinId, { label: string; dark: boolean; colors: Palet
     },
   },
   dark: {
-    label: 'Dark',
+    label: 'Charcoal',
     dark: true,
     colors: {
       stone: '#1E1A16',
