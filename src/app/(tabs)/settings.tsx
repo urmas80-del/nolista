@@ -14,6 +14,8 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { toTimeString } from '@/utils/due-dates';
 import { Brand } from '@/constants/brand';
 import { BOARD_ACCENTS, sortBoards } from '@/constants/boards';
 import { friendlyError } from '@/utils/errors';
@@ -26,13 +28,12 @@ import {
 } from '@/utils/reminders';
 import { supabase } from '../../../lib/supabase';
 
-const REMINDER_TIMES = [
-  { label: '8:00', hour: 8 },
-  { label: '9:00', hour: 9 },
-  { label: '12:00', hour: 12 },
-  { label: '18:00', hour: 18 },
-  { label: '20:00', hour: 20 },
-];
+/** Today at the given time, for the time pickers. */
+function atTime(hour: number, minute: number): Date {
+  const d = new Date();
+  d.setHours(hour, minute, 0, 0);
+  return d;
+}
 
 type Board = {
   id: string;
@@ -261,21 +262,43 @@ export default function Settings() {
                 />
               </View>
               {reminders.enabled && (
-                <View style={styles.timeRow}>
-                  {REMINDER_TIMES.map((t) => {
-                    const active = reminders.hour === t.hour && reminders.minute === 0;
-                    return (
-                      <Pressable
-                        key={t.hour}
-                        style={[styles.timeChip, active && styles.timeChipActive]}
-                        onPress={() => updateReminders({ ...reminders, hour: t.hour, minute: 0 })}
-                      >
-                        <Text style={[styles.timeChipText, active && styles.timeChipTextActive]}>
-                          {t.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                <View style={styles.row}>
+                  <Ionicons name="time-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowLabel}>Default time</Text>
+                    <Text style={styles.rowMeta}>For items without their own time</Text>
+                  </View>
+                  {Platform.OS === 'ios' ? (
+                    <DateTimePicker
+                      value={atTime(reminders.hour, reminders.minute)}
+                      mode="time"
+                      display="compact"
+                      locale="en_GB"
+                      accentColor={Brand.colors.sprout}
+                      themeVariant="light"
+                      onChange={(_, date) =>
+                        date && updateReminders({ ...reminders, hour: date.getHours(), minute: date.getMinutes() })
+                      }
+                    />
+                  ) : (
+                    <Pressable
+                      hitSlop={10}
+                      onPress={() =>
+                        DateTimePickerAndroid.open({
+                          value: atTime(reminders.hour, reminders.minute),
+                          mode: 'time',
+                          is24Hour: true,
+                          onChange: (event, date) => {
+                            if (event.type === 'set' && date) {
+                              updateReminders({ ...reminders, hour: date.getHours(), minute: date.getMinutes() });
+                            }
+                          },
+                        })
+                      }
+                    >
+                      <Text style={styles.timeValue}>{toTimeString(reminders.hour, reminders.minute)}</Text>
+                    </Pressable>
+                  )}
                 </View>
               )}
             </>
@@ -350,17 +373,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#ECE9E2',
   },
   dot: { width: 9, height: 9, borderRadius: 5, marginRight: 12 },
-  timeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 12 },
-  timeChip: {
-    borderWidth: 1.2,
-    borderColor: '#E2DFD6',
-    borderRadius: 16,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  timeChipActive: { backgroundColor: Brand.colors.sprout, borderColor: Brand.colors.sprout },
-  timeChipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 13, color: Brand.colors.ink },
-  timeChipTextActive: { color: '#fff' },
+  timeValue: { fontFamily: Brand.fonts.bodyBold, fontSize: 16, color: Brand.colors.sproutDark },
   rowLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 15, color: Brand.colors.ink },
   code: { fontFamily: Brand.fonts.bodyBold, fontSize: 17, letterSpacing: 2, color: Brand.colors.sproutDark },
   copiedText: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.sprout, marginTop: 4 },

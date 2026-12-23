@@ -1,4 +1,4 @@
-import { dueLabel } from '@/utils/due-dates';
+import { dueLabel, timeLabel } from '@/utils/due-dates';
 
 const BOARD_EMOJI: Record<string, string> = {
   market: '🛒',
@@ -21,7 +21,7 @@ const BOARD_EMOJI: Record<string, string> = {
  */
 export function listAsText(
   board: { name: string; type: string },
-  tasks: readonly { title: string; is_done: boolean; due_date?: string | null }[],
+  tasks: readonly { title: string; is_done: boolean; due_date?: string | null; due_time?: string | null }[],
   options: { includeDone?: boolean; today?: Date } = {}
 ): string {
   const { includeDone = true, today = new Date() } = options;
@@ -32,7 +32,10 @@ export function listAsText(
   if (open.length === 0) lines.push('All done!');
   else
     lines.push(
-      ...open.map((t) => `▫️ ${t.title}${t.due_date ? ` · ${dueLabel(t.due_date, today)}` : ''}`)
+      ...open.map(
+        (t) =>
+          `▫️ ${t.title}${t.due_date ? ` · ${dueLabel(t.due_date, today)}` : ''}${t.due_date && t.due_time ? ` ${timeLabel(t.due_time)}` : ''}`
+      )
     );
 
   if (includeDone && done.length > 0) {

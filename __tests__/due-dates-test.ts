@@ -1,4 +1,13 @@
-import { daysUntil, dueLabel, dueStatus, fromDateString, toDateString } from '@/utils/due-dates';
+import {
+  daysUntil,
+  dueLabel,
+  dueStatus,
+  fromDateString,
+  parseTime,
+  timeLabel,
+  toDateString,
+  toTimeString,
+} from '@/utils/due-dates';
 
 // Thursday 20 Nov 2026, late evening (local time) to catch UTC slips.
 const today = new Date(2026, 10, 20, 23, 30);
@@ -43,5 +52,20 @@ describe('dueLabel', () => {
     expect(dueLabel('2026-11-28', today)).toBe('Nov 28');
     expect(dueLabel('2026-11-10', today)).toBe('Nov 10');
     expect(dueLabel('2027-01-03', today)).toBe('Jan 3, 2027');
+  });
+});
+
+describe('times', () => {
+  it('formats and reads 24-hour times', () => {
+    expect(toTimeString(7, 5)).toBe('07:05');
+    expect(parseTime('16:30:00')).toEqual({ hour: 16, minute: 30 });
+    expect(parseTime('9:00')).toEqual({ hour: 9, minute: 0 });
+    expect(timeLabel('16:30:00')).toBe('16:30');
+  });
+
+  it('rejects missing or impossible times', () => {
+    expect(parseTime(null)).toBeNull();
+    expect(parseTime('25:00')).toBeNull();
+    expect(timeLabel(undefined)).toBeNull();
   });
 });

@@ -1,6 +1,13 @@
-import { daysUntil, fromDateString } from '@/utils/due-dates';
+import { daysUntil, fromDateString, parseTime, toTimeString } from '@/utils/due-dates';
 
-export type DueItem = { title: string; due_date: string; board_id: string; board_name: string };
+export type DueItem = {
+  title: string;
+  due_date: string;
+  /** 'HH:MM[:SS]'; null means the default time from Settings. */
+  due_time?: string | null;
+  board_id: string;
+  board_name: string;
+};
 
 export type PlannedReminder = {
   date: Date;
@@ -11,7 +18,8 @@ export type PlannedReminder = {
 };
 
 /**
- * One notification per day that has open items due, at the chosen time:
+ * One notification per day and time that has open items due. Items with
+ * their own time are reminded then; the rest at the default time:
  *   "Due today: Milk"            body "Market"
  *   "3 items due today"          body "Market: Milk, Eggs · Together: Fix sink"
  * Times already past are skipped. iOS keeps at most 64 scheduled
@@ -23,17 +31,22 @@ export function planReminders(
 ): PlannedReminder[] {
   const { hour, minute, now = new Date(), maxDays = 60 } = options;
 
-  const byDay = new Map<string, DueItem[]>();
+  // Key 'YYYY-MM-DD HH:MM' sorts in time order.
+  const bySlot = new Map<string, DueItem[]>();
   for (const item of items) {
     const days = daysUntil(item.due_date, now);
     if (days < 0 || days > maxDays) continue;
-    byDay.set(item.due_date, [...(byDay.get(item.due_date) ?? []), item]);
+    const time = parseTime(item.due_time) ?? { hour, minute };
+    const key = `${item.due_date} ${toTimeString(time.hour, time.minute)}`;
+    bySlot.set(key, [...(bySlot.get(key) ?? []), item]);
   }
 
   const plans: PlannedReminder[] = [];
-  for (const [day, dayItems] of [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [key, dayItems] of [...bySlot.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const [day, clock] = key.split(' ');
+    const time = parseTime(clock)!;
     const date = fromDateString(day);
-    date.setHours(hour, minute, 0, 0);
+    date.setHours(time.hour, time.minute, 0, 0);
     if (date.getTime() <= now.getTime()) continue;
 
     const boards = new Map<string, { name: string; titles: string[] }>();

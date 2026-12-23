@@ -1,12 +1,27 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Brand } from '@/constants/brand';
-import { fromDateString, toDateString } from '@/utils/due-dates';
+import { fromDateString, parseTime, toDateString, toTimeString } from '@/utils/due-dates';
+import { getReminderSettings } from '@/utils/reminders';
+
+export type DueValue = { date: string | null; time: string | null };
+export type PickedDue = { date: string; time: string | null } | null;
+
+/** A Date on today's date at the given 'HH:MM' (or the default reminder time). */
+function timeAsDate(time: string | null, fallback: { hour: number; minute: number }): Date {
+  const t = parseTime(time) ?? fallback;
+  const d = new Date();
+  d.setHours(t.hour, t.minute, 0, 0);
+  return d;
+}
 
 /**
- * Pick a due date. onPick gets 'YYYY-MM-DD', or null for "Clear".
- * Android: the system date dialog. iOS: a sheet with an inline calendar.
+ * Pick a due date and, optionally, a reminder time.
+ * onPick gets { date: 'YYYY-MM-DD', time: 'HH:MM' | null }, or null for "Clear".
+ * Without a time, the item is reminded at the default time from Settings.
+ * Android: the system date dialog, then the time dialog ("No time" skips it).
+ * iOS: a sheet with an inline calendar and an optional time.
  */
 export default function DueDatePicker({
   visible,
@@ -15,13 +30,15 @@ export default function DueDatePicker({
   onClose,
 }: {
   visible: boolean;
-  value: string | null;
-  onPick: (value: string | null) => void;
+  value: DueValue;
+  onPick: (value: PickedDue) => void;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState(() => (value ? fromDateString(value) : new Date()));
+  const [draft, setDraft] = useState(() => (value.date ? fromDateString(value.date) : new Date()));
+  const [draftTime, setDraftTime] = useState<Date | null>(null);
+  const [defaultTime, setDefaultTime] = useState({ hour: 9, minute: 0 });
 
-  // Android and web have no component to render; open the dialog instead.
+  // Android and web have no component to render; open the dialogs instead.
   useEffect(() => {
     if (!visible || Platform.OS === 'ios') return;
     if (Platform.OS !== 'android') {
@@ -29,15 +46,43 @@ export default function DueDatePicker({
       onClose();
       return;
     }
-    DateTimePickerAndroid.open({
-      value: value ? fromDateString(value) : new Date(),
-      mode: 'date',
-      neutralButton: value ? { label: 'Clear' } : undefined,
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) onPick(toDateString(date));
-        else if (event.type === 'neutralButtonPressed') onPick(null);
-        onClose();
-      },
+
+    function openTime(date: string, fallback: { hour: number; minute: number }) {
+      DateTimePickerAndroid.open({
+        value: timeAsDate(value.time, fallback),
+        mode: 'time',
+        is24Hour: true,
+        neutralButton: { label: 'No time' },
+        onChange: (event, picked) => {
+          if (event.type === 'set' && picked) {
+            onPick({ date, time: toTimeString(picked.getHours(), picked.getMinutes()) });
+          } else if (event.type === 'neutralButtonPressed') {
+            onPick({ date, time: null });
+          } else {
+            // Back / outside tap: keep the date, and the time it already had.
+            onPick({ date, time: value.time });
+          }
+          onClose();
+        },
+      });
+    }
+
+    getReminderSettings().then((settings) => {
+      DateTimePickerAndroid.open({
+        value: value.date ? fromDateString(value.date) : new Date(),
+        mode: 'date',
+        neutralButton: value.date ? { label: 'Clear' } : undefined,
+        onChange: (event, picked) => {
+          if (event.type === 'set' && picked) {
+            // Let the date dialog close before the time dialog opens.
+            const date = toDateString(picked);
+            setTimeout(() => openTime(date, settings), 0);
+            return;
+          }
+          if (event.type === 'neutralButtonPressed') onPick(null);
+          onClose();
+        },
+      });
     });
     // Open once per show; value/onPick changes while open don't matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -51,7 +96,13 @@ export default function DueDatePicker({
       transparent
       animationType="fade"
       onRequestClose={onClose}
-      onShow={() => setDraft(value ? fromDateString(value) : new Date())}
+      onShow={() => {
+        setDraft(value.date ? fromDateString(value.date) : new Date());
+        getReminderSettings().then((settings) => {
+          setDefaultTime(settings);
+          setDraftTime(value.time ? timeAsDate(value.time, settings) : null);
+        });
+      }}
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
@@ -63,8 +114,31 @@ export default function DueDatePicker({
             themeVariant="light"
             onChange={(_, date) => date && setDraft(date)}
           />
+          <View style={styles.timeRow}>
+            <Text style={styles.timeLabel}>
+              {draftTime
+                ? 'Remind at'
+                : `Remind at the default time (${toTimeString(defaultTime.hour, defaultTime.minute)})`}
+            </Text>
+            {draftTime && (
+              <DateTimePicker
+                value={draftTime}
+                mode="time"
+                display="compact"
+                locale="en_GB"
+                accentColor={Brand.colors.sprout}
+                themeVariant="light"
+                onChange={(_, date) => date && setDraftTime(date)}
+              />
+            )}
+            <Switch
+              value={draftTime !== null}
+              onValueChange={(on) => setDraftTime(on ? timeAsDate(null, defaultTime) : null)}
+              trackColor={{ true: Brand.colors.sprout }}
+            />
+          </View>
           <View style={styles.actions}>
-            {value ? (
+            {value.date ? (
               <Pressable
                 hitSlop={10}
                 onPress={() => {
@@ -84,7 +158,10 @@ export default function DueDatePicker({
               <Pressable
                 hitSlop={10}
                 onPress={() => {
-                  onPick(toDateString(draft));
+                  onPick({
+                    date: toDateString(draft),
+                    time: draftTime ? toTimeString(draftTime.getHours(), draftTime.getMinutes()) : null,
+                  });
                   onClose();
                 }}
               >
@@ -101,6 +178,16 @@ export default function DueDatePicker({
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 18 },
   sheet: { backgroundColor: '#fff', borderRadius: 18, padding: 12 },
+  timeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#ECE9E2',
+  },
+  timeLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-between',

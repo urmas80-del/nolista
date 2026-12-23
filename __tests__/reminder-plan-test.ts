@@ -55,4 +55,41 @@ describe('planReminders', () => {
   it('keeps today when the time is still ahead', () => {
     expect(planReminders([item('Milk', '2026-11-20')], { hour: 18, minute: 0, now })).toHaveLength(1);
   });
+
+  it('reminds items with their own time separately, at that time', () => {
+    const plans = planReminders(
+      [
+        item('Milk', '2026-11-21'),
+        { ...item('Dentist', '2026-11-21', 't', 'Together'), due_time: '16:30:00' },
+        { ...item('Pills', '2026-11-21'), due_time: '07:00:00' },
+      ],
+      { hour: 9, minute: 0, now }
+    );
+    expect(plans.map((p) => [p.date, p.title])).toEqual([
+      [new Date(2026, 10, 21, 7, 0), 'Due today: Pills'],
+      [new Date(2026, 10, 21, 9, 0), 'Due today: Milk'],
+      [new Date(2026, 10, 21, 16, 30), 'Due today: Dentist'],
+    ]);
+  });
+
+  it('groups items that share a day and time', () => {
+    const plans = planReminders(
+      [
+        { ...item('Milk', '2026-11-21'), due_time: '09:00' },
+        item('Eggs', '2026-11-21'),
+      ],
+      { hour: 9, minute: 0, now }
+    );
+    expect(plans).toHaveLength(1);
+    expect(plans[0].title).toBe('2 items due today');
+  });
+
+  it('skips an own time that has already passed today', () => {
+    const plans = planReminders([{ ...item('Milk', '2026-11-20'), due_time: '08:00:00' }], {
+      hour: 18,
+      minute: 0,
+      now,
+    });
+    expect(plans).toHaveLength(0);
+  });
 });

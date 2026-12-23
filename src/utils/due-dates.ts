@@ -47,3 +47,27 @@ export function dueLabel(value: string, today = new Date()): string {
   const short = `${MONTHS[date.getMonth()]} ${date.getDate()}`;
   return date.getFullYear() === today.getFullYear() ? short : `${short}, ${date.getFullYear()}`;
 }
+
+// Times are stored as Postgres `time` ('HH:MM:SS', wall clock, no zone) and
+// shown in 24-hour form.
+
+/** Hour and minute -> 'HH:MM'. */
+export function toTimeString(hour: number, minute: number): string {
+  return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+/** 'HH:MM' or 'HH:MM:SS' -> hour and minute, or null if it isn't a time. */
+export function parseTime(value: string | null | undefined): { hour: number; minute: number } | null {
+  const match = value?.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute };
+}
+
+/** 'HH:MM:SS' -> 'HH:MM' for display; null stays null. */
+export function timeLabel(value: string | null | undefined): string | null {
+  const time = parseTime(value);
+  return time ? toTimeString(time.hour, time.minute) : null;
+}

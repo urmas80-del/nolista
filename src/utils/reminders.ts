@@ -34,13 +34,28 @@ export async function saveReminderSettings(settings: ReminderSettings) {
   await syncReminders();
 }
 
-/** Android needs a channel before it will show the permission prompt. */
+let channelReady = false;
+let channelFailed = false;
+
+/**
+ * Android needs a channel before it will show the permission prompt.
+ * If creating it fails (seen in Expo Go), reminders still go out on
+ * Expo's fallback channel instead of crashing.
+ */
 async function ensureChannel() {
-  if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-    name: 'Due date reminders',
-    importance: Notifications.AndroidImportance.HIGH,
-  });
+  if (Platform.OS !== 'android' || channelReady || channelFailed) return;
+  try {
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+      name: 'Due date reminders',
+      // Exported via a re-export the import plugin can't follow; TypeScript checks it.
+      // eslint-disable-next-line import/namespace
+      importance: Notifications.AndroidImportance.HIGH,
+    });
+    channelReady = true;
+  } catch (e) {
+    channelFailed = true; // don't retry until the next app start
+    console.log('Notification channel error:', e instanceof Error ? e.message : e);
+  }
 }
 
 /**
@@ -60,8 +75,12 @@ export async function askForPermission(): Promise<boolean> {
 
 /** Called after a due date is set: ask once, if reminders are on. */
 export async function onDueDateSet() {
-  const settings = await getReminderSettings();
-  if (settings.enabled) await askForPermission();
+  try {
+    const settings = await getReminderSettings();
+    if (settings.enabled) await askForPermission();
+  } catch (e) {
+    console.log('onDueDateSet error:', e instanceof Error ? e.message : e);
+  }
 }
 
 let running: Promise<void> | null = null;
@@ -89,6 +108,22 @@ export function syncReminders(): Promise<void> {
   return running;
 }
 
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * Rebuild reminders shortly after items change (ticked, deleted, re-dated),
+ * so a reminder for something already done doesn't fire. Several changes
+ * in quick succession (e.g. live updates) lead to one rebuild.
+ */
+export function requestReminderSync(delayMs = 1500) {
+  if (!supported) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    syncReminders();
+  }, delayMs);
+}
+
 export async function clearReminders() {
   if (!supported) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
@@ -110,7 +145,7 @@ async function rebuild() {
   // RLS limits this to boards you own or joined.
   const { data, error } = await supabase
     .from('tasks')
-    .select('title, due_date, sheet_id, task_sheets(name)')
+    .select('title, due_date, due_time, sheet_id, task_sheets(name)')
     .eq('is_done', false)
     .gte('due_date', toDateString(today))
     .lte('due_date', toDateString(until));
@@ -119,6 +154,7 @@ async function rebuild() {
   const items: DueItem[] = (data ?? []).map((row: any) => ({
     title: row.title,
     due_date: row.due_date,
+    due_time: row.due_time ?? null,
     board_id: row.sheet_id,
     board_name: row.task_sheets?.name ?? 'Nolista',
   }));
@@ -130,7 +166,7 @@ async function rebuild() {
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: plan.date,
-        channelId: CHANNEL_ID,
+        channelId: channelReady ? CHANNEL_ID : undefined,
       },
     });
   }

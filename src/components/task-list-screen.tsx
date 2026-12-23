@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -20,9 +20,9 @@ import ReorderableList, {
 import { Brand } from '@/constants/brand';
 import { BOARD_ICONS, BOARD_ACCENTS } from '@/constants/boards';
 import ShareModal from '@/components/share-modal';
-import DueDatePicker from '@/components/due-date-picker';
-import { dueLabel, dueStatus, type DueStatus } from '@/utils/due-dates';
-import { onDueDateSet } from '@/utils/reminders';
+import DueDatePicker, { type PickedDue } from '@/components/due-date-picker';
+import { dueLabel, dueStatus, timeLabel, type DueStatus } from '@/utils/due-dates';
+import { onDueDateSet, requestReminderSync } from '@/utils/reminders';
 import { friendlyError } from '@/utils/errors';
 import { moveItem, removeById, sortByPosition, upsertById } from '@/utils/task-list';
 import { listAsText } from '@/utils/list-text';
@@ -34,11 +34,12 @@ type Task = {
   title: string;
   is_done: boolean;
   due_date: string | null;
+  due_time: string | null;
   recurrence_rule: string | null;
   position: number;
 };
 
-const TASK_COLUMNS = 'id, title, is_done, due_date, recurrence_rule, position';
+const TASK_COLUMNS = 'id, title, is_done, due_date, due_time, recurrence_rule, position';
 
 type Suggestion = {
   id: string;
@@ -63,6 +64,7 @@ function toTask(row: Record<string, any>): Task {
     title: row.title,
     is_done: row.is_done,
     due_date: row.due_date ?? null,
+    due_time: row.due_time ?? null,
     recurrence_rule: row.recurrence_rule ?? null,
     position: row.position ?? 0,
   };
@@ -108,6 +110,7 @@ export default function TaskListScreen({
   const [myId, setMyId] = useState<string | null>(null);
   // Due date for the item being typed, and which date the picker is editing.
   const [newDueDate, setNewDueDate] = useState<string | null>(null);
+  const [newDueTime, setNewDueTime] = useState<string | null>(null);
   const [dateTarget, setDateTarget] = useState<'new' | Task | null>(null);
   // Other Market/Together boards you have, for the merge options in the menu.
   const [sameType, setSameType] = useState<SameTypeBoard[]>([]);
@@ -151,6 +154,23 @@ export default function TaskListScreen({
       supabase.removeChannel(channel);
     };
   }, [board.id]);
+
+  // Open items with a date decide the reminders. When that set changes (by
+  // you or live from someone else), rebuild them so done or deleted items
+  // aren't reminded. The first load only records the starting point.
+  const reminderKey = tasks
+    .filter((t) => !t.is_done && t.due_date)
+    .map((t) => `${t.id}|${t.title}|${t.due_date}|${t.due_time ?? ''}`)
+    .sort()
+    .join(';');
+  const lastReminderKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (lastReminderKey.current !== null && lastReminderKey.current !== reminderKey) {
+      requestReminderSync();
+    }
+    lastReminderKey.current = reminderKey;
+  }, [reminderKey, loading]);
 
   function upsertTask(row: Task) {
     setTasks((current) => sortByPosition(upsertById(current, row)));
@@ -238,6 +258,7 @@ export default function TaskListScreen({
         recurrence_rule: recurrenceRule,
         recurrence_strategy: recurrenceRule ? recurrenceStrategy : null,
         due_date: newDueDate,
+        due_time: newDueDate ? newDueTime : null,
       })
       .select(TASK_COLUMNS)
       .single();
@@ -245,6 +266,7 @@ export default function TaskListScreen({
     setRecurrenceRule(null);
     setPickerOpen(false);
     setNewDueDate(null);
+    setNewDueTime(null);
 
     if (error) {
       Alert.alert('Could not add item', friendlyError(error));
@@ -276,22 +298,25 @@ export default function TaskListScreen({
     }
   }
 
-  async function setTaskDue(task: Task, due: string | null) {
-    if (task.due_date === due) return;
-    upsertTask({ ...task, due_date: due });
-    const { error } = await supabase.from('tasks').update({ due_date: due }).eq('id', task.id);
+  async function setTaskDue(task: Task, picked: PickedDue) {
+    const due = { due_date: picked?.date ?? null, due_time: picked?.time ?? null };
+    if (task.due_date === due.due_date && timeLabel(task.due_time) === timeLabel(due.due_time)) return;
+    upsertTask({ ...task, ...due });
+    const { error } = await supabase.from('tasks').update(due).eq('id', task.id);
     if (error) {
       upsertTask(task); // roll back
       Alert.alert('Could not set the date', friendlyError(error));
     }
   }
 
-  function onDatePicked(value: string | null) {
+  function onDatePicked(value: PickedDue) {
     // First date ever: ask for notification permission (reminders are
     // scheduled when the app goes to the background).
     if (value) onDueDateSet();
-    if (dateTarget === 'new') setNewDueDate(value);
-    else if (dateTarget) setTaskDue(dateTarget, value);
+    if (dateTarget === 'new') {
+      setNewDueDate(value?.date ?? null);
+      setNewDueTime(value?.time ?? null);
+    } else if (dateTarget) setTaskDue(dateTarget, value);
   }
 
   function confirmDelete(task: Task) {
@@ -743,9 +768,17 @@ export default function TaskListScreen({
             <Ionicons name="calendar-outline" size={13} color={DUE_COLORS[dueStatus(newDueDate)]} />
             <Text style={[styles.dueTagText, { color: DUE_COLORS[dueStatus(newDueDate)] }]}>
               Due {dueLabel(newDueDate)}
+              {newDueTime ? ` · ${timeLabel(newDueTime)}` : ''}
             </Text>
           </Pressable>
-          <Pressable onPress={() => setNewDueDate(null)} hitSlop={10} accessibilityLabel="Remove date">
+          <Pressable
+            onPress={() => {
+              setNewDueDate(null);
+              setNewDueTime(null);
+            }}
+            hitSlop={10}
+            accessibilityLabel="Remove date"
+          >
             <Ionicons name="close-circle" size={16} color={Brand.colors.muted} />
           </Pressable>
         </View>
@@ -782,7 +815,11 @@ export default function TaskListScreen({
 
       <DueDatePicker
         visible={dateTarget !== null}
-        value={dateTarget === 'new' ? newDueDate : (dateTarget?.due_date ?? null)}
+        value={
+          dateTarget === 'new'
+            ? { date: newDueDate, time: newDueTime }
+            : { date: dateTarget?.due_date ?? null, time: dateTarget?.due_time ?? null }
+        }
         onPick={onDatePicked}
         onClose={() => setDateTarget(null)}
       />
@@ -843,6 +880,7 @@ function TaskRow({
                   <Text style={[styles.dueTagText, { color }]}>
                     {!item.is_done && dueStatus(item.due_date) === 'overdue' ? 'Overdue · ' : ''}
                     {dueLabel(item.due_date)}
+                    {item.due_time ? ` · ${timeLabel(item.due_time)}` : ''}
                   </Text>
                 </Pressable>
               )}
