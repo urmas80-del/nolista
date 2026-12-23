@@ -66,6 +66,7 @@ export default function NameModal({
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>People you share boards with will see this name.</Text>
           <TextInput
+            placeholderTextColor={colors.muted}
             style={styles.input}
             value={draft}
             onChangeText={setDraft}

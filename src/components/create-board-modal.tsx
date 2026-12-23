@@ -54,6 +54,7 @@ export default function CreateBoardModal({
           <Text style={styles.title}>New board</Text>
 
           <TextInput
+            placeholderTextColor={colors.muted}
             style={styles.input}
             placeholder="Board name"
             value={name}
@@ -91,7 +92,7 @@ const useStyles = makeStyles((colors) => ({
   overlay: { flex: 1, backgroundColor: 'rgba(43,42,40,0.45)', justifyContent: 'center', padding: 24 },
   card: { backgroundColor: colors.paper, borderRadius: 18, padding: 22 },
   title: { fontFamily: Brand.fonts.display, fontSize: 20, color: colors.ink, marginBottom: 16 },
-  input: {
+  input: { color: colors.ink,
     backgroundColor: colors.card,
     borderRadius: 12,
     padding: 14,

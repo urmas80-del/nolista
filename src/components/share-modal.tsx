@@ -154,6 +154,7 @@ export default function ShareModal({
 
         <Text style={styles.sectionLabel}>Invite someone</Text>
         <TextInput
+          placeholderTextColor={colors.muted}
           style={styles.input}
           placeholder="Invite code (e.g. KTRM47) or email"
           autoCapitalize="none"
@@ -203,7 +204,7 @@ const useStyles = makeStyles((colors) => ({
   rowText: { fontFamily: Brand.fonts.body, fontSize: 14.5, color: colors.ink },
   roleTag: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted },
   emptyText: { fontFamily: Brand.fonts.body, fontSize: 13, color: colors.muted },
-  input: { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontFamily: Brand.fonts.body, fontSize: 15, marginBottom: 6 },
+  input: { color: colors.ink, backgroundColor: colors.card, borderRadius: 12, padding: 14, fontFamily: Brand.fonts.body, fontSize: 15, marginBottom: 6 },
   suggestBox: { backgroundColor: colors.card, borderRadius: 12, marginBottom: 10, overflow: 'hidden' },
   suggestRow: {
     flexDirection: 'row',

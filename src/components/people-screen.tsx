@@ -225,6 +225,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
           addOpen ? (
             <View style={styles.addBox}>
               <TextInput
+                placeholderTextColor={colors.muted}
                 style={styles.input}
                 placeholder="Invite code (e.g. KTRM47) or email"
                 autoCapitalize="none"
@@ -293,7 +294,7 @@ const useStyles = makeStyles((colors) => ({
   pickerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
   pickerRowText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
   addBox: { backgroundColor: colors.card, borderRadius: 14, padding: 16, marginTop: 4 },
-  input: {
+  input: { color: colors.ink,
     backgroundColor: colors.stone,
     borderRadius: 10,
     padding: 12,

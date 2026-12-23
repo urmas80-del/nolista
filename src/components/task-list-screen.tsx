@@ -700,6 +700,7 @@ export default function TaskListScreen({
               {board.type === 'custom' && isOwner && editingName ? (
                 <>
                   <TextInput
+                    placeholderTextColor={colors.muted}
                     style={styles.nameInput}
                     value={nameDraft}
                     onChangeText={setNameDraft}
@@ -867,6 +868,7 @@ export default function TaskListScreen({
           />
         </Pressable>
         <TextInput
+          placeholderTextColor={colors.muted}
           style={styles.addInput}
           placeholder="Add an item..."
           value={newTitle}
@@ -1164,7 +1166,7 @@ const useStyles = makeStyles((colors) => ({
     borderTopColor: colors.line,
     backgroundColor: colors.card,
   },
-  addInput: {
+  addInput: { color: colors.ink,
     flex: 1,
     backgroundColor: colors.lineSoft,
     borderRadius: 12,
