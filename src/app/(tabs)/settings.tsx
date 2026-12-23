@@ -3,7 +3,6 @@ import {
   View,
   Text,
   Pressable,
-  StyleSheet,
   Alert,
   ScrollView,
   ActivityIndicator,
@@ -17,7 +16,9 @@ import * as Clipboard from 'expo-clipboard';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { toTimeString } from '@/utils/due-dates';
 import { Brand } from '@/constants/brand';
-import { BOARD_ACCENTS, sortBoards } from '@/constants/boards';
+import { makeStyles, useColors, useSkin } from '@/theme';
+import { SKINS, type SkinId } from '@/constants/brand';
+import { boardAccent, sortBoards } from '@/constants/boards';
 import { friendlyError } from '@/utils/errors';
 import NameModal from '@/components/name-modal';
 import {
@@ -44,6 +45,9 @@ type Board = {
 };
 
 export default function Settings() {
+  const colors = useColors();
+  const { skin, setSkin, dark } = useSkin();
+  const styles = useStyles();
   const [boards, setBoards] = useState<Board[]>([]);
   const [myId, setMyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -208,7 +212,7 @@ export default function Settings() {
           <Text style={styles.sectionLabel}>Sharing & collaborators</Text>
           {myCode && (
             <Pressable style={styles.row} onPress={copyCode}>
-              <Ionicons name="person-add-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+              <Ionicons name="person-add-outline" size={16} color={colors.ink} style={{ marginRight: 12 }} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowLabel}>Your invite code</Text>
                 <Text style={styles.rowMeta}>Give it to family so they can invite you</Text>
@@ -217,14 +221,14 @@ export default function Settings() {
               <Ionicons
                 name={copied ? 'checkmark' : 'copy-outline'}
                 size={16}
-                color={copied ? Brand.colors.sprout : Brand.colors.muted}
+                color={copied ? colors.sprout : colors.muted}
                 style={{ marginLeft: 8 }}
               />
             </Pressable>
           )}
           {copied && <Text style={styles.copiedText}>Copied</Text>}
           {sortBoards(boards, myId).map((board) => {
-            const accent = BOARD_ACCENTS[board.type] ?? BOARD_ACCENTS.custom;
+            const accent = boardAccent(board.type, colors);
             const isOwnedByMe = board.owner_id === myId;
             const isCustom = board.type === 'custom';
             return (
@@ -236,7 +240,7 @@ export default function Settings() {
                 </Text>
                 {isCustom && isOwnedByMe && (
                   <Pressable onPress={() => confirmDeleteBoard(board)} hitSlop={10} style={{ marginLeft: 10 }}>
-                    <Ionicons name="trash-outline" size={16} color={Brand.colors.danger} />
+                    <Ionicons name="trash-outline" size={16} color={colors.danger} />
                   </Pressable>
                 )}
               </View>
@@ -244,26 +248,26 @@ export default function Settings() {
           })}
 
           <Pressable style={styles.row} onPress={() => setPickerOpen(true)}>
-            <Ionicons name="trash-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+            <Ionicons name="trash-outline" size={16} color={colors.ink} style={{ marginRight: 12 }} />
             <Text style={styles.rowLabel}>Clear suggestion history</Text>
-            <Ionicons name="chevron-forward" size={16} color={Brand.colors.muted} />
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
 
           {reminders && Platform.OS !== 'web' && (
             <>
               <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Reminders</Text>
               <View style={styles.row}>
-                <Ionicons name="notifications-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+                <Ionicons name="notifications-outline" size={16} color={colors.ink} style={{ marginRight: 12 }} />
                 <Text style={styles.rowLabel}>Remind me of due items</Text>
                 <Switch
                   value={reminders.enabled}
                   onValueChange={(enabled) => updateReminders({ ...reminders, enabled })}
-                  trackColor={{ true: Brand.colors.sprout }}
+                  trackColor={{ true: colors.sprout }}
                 />
               </View>
               {reminders.enabled && (
                 <View style={styles.row}>
-                  <Ionicons name="time-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+                  <Ionicons name="time-outline" size={16} color={colors.ink} style={{ marginRight: 12 }} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rowLabel}>Default time</Text>
                     <Text style={styles.rowMeta}>For items without their own time</Text>
@@ -274,8 +278,8 @@ export default function Settings() {
                       mode="time"
                       display="compact"
                       locale="en_GB"
-                      accentColor={Brand.colors.sprout}
-                      themeVariant="light"
+                      accentColor={colors.sprout}
+                      themeVariant={dark ? 'dark' : 'light'}
                       onChange={(_, date) =>
                         date && updateReminders({ ...reminders, hour: date.getHours(), minute: date.getMinutes() })
                       }
@@ -304,23 +308,47 @@ export default function Settings() {
             </>
           )}
 
+          <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Appearance</Text>
+          <View style={styles.skinRow}>
+            {(Object.keys(SKINS) as SkinId[]).map((id) => {
+              const option = SKINS[id];
+              const selected = id === skin;
+              return (
+                <Pressable
+                  key={id}
+                  onPress={() => setSkin(id)}
+                  style={[styles.skinOption, selected && { borderColor: colors.sprout }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${option.label} skin`}
+                >
+                  <View style={[styles.skinSwatch, { backgroundColor: option.colors.stone, borderColor: option.colors.line }]}>
+                    <View style={[styles.skinCard, { backgroundColor: option.colors.card }]} />
+                    <View style={[styles.skinDot, { backgroundColor: option.colors.sprout }]} />
+                  </View>
+                  <Text style={[styles.skinLabel, selected && { color: colors.ink }]}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
           <Text style={[styles.sectionLabel, { marginTop: 24 }]}>Account</Text>
           <Pressable style={styles.row} onPress={() => setNameOpen(true)}>
-            <Ionicons name="person-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+            <Ionicons name="person-outline" size={16} color={colors.ink} style={{ marginRight: 12 }} />
             <Text style={styles.rowLabel}>Your name</Text>
             <Text style={[styles.rowMeta, { marginRight: 8 }]}>{myName ?? 'Not set'}</Text>
-            <Ionicons name="chevron-forward" size={16} color={Brand.colors.muted} />
+            <Ionicons name="chevron-forward" size={16} color={colors.muted} />
           </Pressable>
           <Pressable style={styles.row} onPress={signOut}>
-            <Ionicons name="log-out-outline" size={16} color={Brand.colors.danger} style={{ marginRight: 12 }} />
-            <Text style={[styles.rowLabel, { color: Brand.colors.danger }]}>Sign out</Text>
+            <Ionicons name="log-out-outline" size={16} color={colors.danger} style={{ marginRight: 12 }} />
+            <Text style={[styles.rowLabel, { color: colors.danger }]}>Sign out</Text>
           </Pressable>
           <Pressable style={styles.row} onPress={confirmDeleteAccount} disabled={deleting}>
-            <Ionicons name="person-remove-outline" size={16} color={Brand.colors.danger} style={{ marginRight: 12 }} />
-            <Text style={[styles.rowLabel, { color: Brand.colors.danger }]}>
+            <Ionicons name="person-remove-outline" size={16} color={colors.danger} style={{ marginRight: 12 }} />
+            <Text style={[styles.rowLabel, { color: colors.danger }]}>
               {deleting ? 'Deleting account…' : 'Delete account'}
             </Text>
-            {deleting && <ActivityIndicator color={Brand.colors.danger} />}
+            {deleting && <ActivityIndicator color={colors.danger} />}
           </Pressable>
         </ScrollView>
       ) : (
@@ -335,7 +363,7 @@ export default function Settings() {
             cacheableBoards.map((board) => (
               <Pressable key={board.id} style={styles.row} onPress={() => confirmClear(board)}>
                 <Text style={styles.rowLabel}>{board.name}</Text>
-                <Ionicons name="chevron-forward" size={16} color={Brand.colors.muted} />
+                <Ionicons name="chevron-forward" size={16} color={colors.muted} />
               </Pressable>
             ))
           )}
@@ -355,14 +383,14 @@ export default function Settings() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Brand.colors.paper, paddingTop: 60, paddingHorizontal: 22 },
-  title: { fontFamily: Brand.fonts.display, fontSize: 26, color: Brand.colors.ink, marginBottom: 20 },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.paper, paddingTop: 60, paddingHorizontal: 22 },
+  title: { fontFamily: Brand.fonts.display, fontSize: 26, color: colors.ink, marginBottom: 20 },
   list: { flex: 1 },
   sectionLabel: {
     fontFamily: Brand.fonts.body,
     fontSize: 12,
-    color: Brand.colors.muted,
+    color: colors.muted,
     marginBottom: 8,
   },
   row: {
@@ -370,13 +398,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.colors.line,
+    borderBottomColor: colors.line,
   },
   dot: { width: 9, height: 9, borderRadius: 5, marginRight: 12 },
-  timeValue: { fontFamily: Brand.fonts.bodyBold, fontSize: 16, color: Brand.colors.sproutDark },
-  rowLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 15, color: Brand.colors.ink },
-  code: { fontFamily: Brand.fonts.bodyBold, fontSize: 17, letterSpacing: 2, color: Brand.colors.sproutDark },
-  copiedText: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.sprout, marginTop: 4 },
-  rowMeta: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted },
-  backText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
-});
+  skinRow: { flexDirection: 'row', gap: 10, paddingVertical: 8 },
+  skinOption: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  skinSwatch: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 7,
+    justifyContent: 'space-between',
+  },
+  skinCard: { height: 14, borderRadius: 4 },
+  skinDot: { width: 12, height: 12, borderRadius: 6, alignSelf: 'flex-end' },
+  skinLabel: { fontFamily: Brand.fonts.bodyBold, fontSize: 12, color: colors.muted },
+  timeValue: { fontFamily: Brand.fonts.bodyBold, fontSize: 16, color: colors.sproutDark },
+  rowLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 15, color: colors.ink },
+  code: { fontFamily: Brand.fonts.bodyBold, fontSize: 17, letterSpacing: 2, color: colors.sproutDark },
+  copiedText: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.sprout, marginTop: 4 },
+  rowMeta: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted },
+  backText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15 },
+}));

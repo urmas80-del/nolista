@@ -4,12 +4,12 @@ import {
   KeyboardAvoidingView,
   Modal,
   Pressable,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors } from '@/theme';
 import { friendlyError } from '@/utils/errors';
 import { cleanName, MAX_NAME_LENGTH } from '@/utils/names';
 import { supabase } from '../../lib/supabase';
@@ -28,6 +28,8 @@ export default function NameModal({
   onClose: () => void;
   onSaved: (name: string) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [draft, setDraft] = useState(initialName ?? '');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -82,7 +84,7 @@ export default function NameModal({
               <Text style={styles.laterText}>Not now</Text>
             </Pressable>
             <Pressable style={styles.saveBtn} onPress={save} disabled={saving}>
-              {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Save</Text>}
+              {saving ? <ActivityIndicator color={colors.onAccent} /> : <Text style={styles.saveText}>Save</Text>}
             </Pressable>
           </View>
         </View>
@@ -91,34 +93,34 @@ export default function NameModal({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.35)',
     justifyContent: 'center',
     padding: 24,
   },
-  card: { backgroundColor: Brand.colors.paper, borderRadius: 18, padding: 22 },
-  title: { fontFamily: Brand.fonts.display, fontSize: 21, color: Brand.colors.ink },
-  body: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: Brand.colors.muted, marginTop: 6, marginBottom: 16 },
+  card: { backgroundColor: colors.paper, borderRadius: 18, padding: 22 },
+  title: { fontFamily: Brand.fonts.display, fontSize: 21, color: colors.ink },
+  body: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: colors.muted, marginTop: 6, marginBottom: 16 },
   input: {
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     padding: 14,
     fontFamily: Brand.fonts.body,
     fontSize: 16,
-    color: Brand.colors.ink,
+    color: colors.ink,
   },
-  error: { color: Brand.colors.danger, fontFamily: Brand.fonts.body, fontSize: 13, marginTop: 8 },
+  error: { color: colors.danger, fontFamily: Brand.fonts.body, fontSize: 13, marginTop: 8 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 20, marginTop: 18 },
-  laterText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.muted, fontSize: 14 },
+  laterText: { fontFamily: Brand.fonts.bodyBold, color: colors.muted, fontSize: 14 },
   saveBtn: {
-    backgroundColor: Brand.colors.sprout,
+    backgroundColor: colors.sprout,
     borderRadius: 12,
     paddingVertical: 11,
     paddingHorizontal: 22,
     minWidth: 84,
     alignItems: 'center',
   },
-  saveText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 15 },
-});
+  saveText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 15 },
+}));

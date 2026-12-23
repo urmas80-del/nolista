@@ -4,15 +4,17 @@ import {
   Text,
   TextInput,
   Pressable,
-  StyleSheet,
   KeyboardAvoidingView,
   ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors } from '@/theme';
 import { supabase } from '../../lib/supabase';
 
 export default function AuthScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [stage, setStage] = useState<'email' | 'code'>('email');
@@ -60,7 +62,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Sign-in code"
-            placeholderTextColor={Brand.colors.muted}
+            placeholderTextColor={colors.muted}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
@@ -78,7 +80,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Email"
-            placeholderTextColor={Brand.colors.muted}
+            placeholderTextColor={colors.muted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
@@ -99,7 +101,7 @@ export default function AuthScreen() {
         disabled={loading || (isCodeStage ? !code.trim() : !trimmedEmail)}
       >
         {loading ? (
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={colors.onAccent} />
         ) : (
           <Text style={styles.buttonText}>{isCodeStage ? 'Sign in' : 'Send code'}</Text>
         )}
@@ -126,35 +128,35 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: Brand.colors.stone },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: colors.stone },
   logo: { width: 96, height: 96, alignSelf: 'center', marginBottom: 16, borderRadius: 22 },
   title: {
     fontFamily: Brand.fonts.displayItalic,
     fontSize: 30,
-    color: Brand.colors.ink,
+    color: colors.ink,
     textAlign: 'center',
     marginBottom: 6,
   },
   subtitle: {
     fontFamily: Brand.fonts.body,
     fontSize: 14,
-    color: Brand.colors.muted,
+    color: colors.muted,
     textAlign: 'center',
     marginBottom: 24,
   },
   input: {
-    backgroundColor: Brand.colors.paper,
+    backgroundColor: colors.paper,
     borderRadius: 12,
     padding: 14,
     marginBottom: 12,
     fontFamily: Brand.fonts.body,
     fontSize: 16,
-    color: Brand.colors.ink,
+    color: colors.ink,
     textAlign: 'center',
   },
   button: {
-    backgroundColor: Brand.colors.sprout,
+    backgroundColor: colors.sprout,
     borderRadius: 12,
     padding: 14,
     alignItems: 'center',
@@ -163,14 +165,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonDisabled: { opacity: 0.5 },
-  buttonText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 15 },
+  buttonText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 15 },
   secondaryRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 16 },
-  secondaryText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 14 },
-  dot: { color: Brand.colors.muted },
+  secondaryText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 14 },
+  dot: { color: colors.muted },
   error: {
     fontFamily: Brand.fonts.body,
-    color: Brand.colors.danger,
+    color: colors.danger,
     marginBottom: 12,
     textAlign: 'center',
   },
-});
+}));

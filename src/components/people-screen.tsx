@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, TextInput, StyleSheet, Alert, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Pressable, FlatList, TextInput, Alert, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors } from '@/theme';
 import { friendlyError } from '@/utils/errors';
 import { sendInvite } from '@/utils/invite';
 import { parseInviteTarget } from '@/utils/invite-target';
@@ -12,6 +13,8 @@ type BoardOption = { id: string; name: string };
 type KnownUser = { email: string; name: string | null; boardIds: string[] };
 
 export default function PeopleScreen({ onBack }: { onBack: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [knownUsers, setKnownUsers] = useState<KnownUser[]>([]);
   const [myBoards, setMyBoards] = useState<BoardOption[]>([]);
   const [addOpen, setAddOpen] = useState(false);
@@ -177,10 +180,10 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
               </View>
               <View style={styles.personActions}>
                 <Pressable onPress={() => setPickerFor(item.email)} hitSlop={10}>
-                  <Ionicons name="add-circle-outline" size={20} color={Brand.colors.sprout} />
+                  <Ionicons name="add-circle-outline" size={20} color={colors.sprout} />
                 </Pressable>
                 <Pressable onPress={() => confirmRemovePerson(item.email)} hitSlop={10}>
-                  <Ionicons name="trash-outline" size={18} color={Brand.colors.danger} />
+                  <Ionicons name="trash-outline" size={18} color={colors.danger} />
                 </Pressable>
               </View>
             </View>
@@ -195,7 +198,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
                     <View key={bid} style={styles.boardChip}>
                       <Text style={styles.boardChipText}>{board.name}</Text>
                       <Pressable onPress={() => removeFromBoard(item.email, bid)} hitSlop={6}>
-                        <Ionicons name="close" size={13} color={Brand.colors.sproutDark} />
+                        <Ionicons name="close" size={13} color={colors.sproutDark} />
                       </Pressable>
                     </View>
                   );
@@ -242,7 +245,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
                     }
                   >
                     <Text style={styles.pickerRowText}>{b.name}</Text>
-                    {selected && <Ionicons name="checkmark" size={16} color={Brand.colors.sprout} />}
+                    {selected && <Ionicons name="checkmark" size={16} color={colors.sprout} />}
                   </Pressable>
                 );
               })}
@@ -252,7 +255,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
             </View>
           ) : (
             <Pressable style={styles.newPersonBtn} onPress={() => setAddOpen(true)}>
-              <Ionicons name="person-add-outline" size={16} color={Brand.colors.sprout} />
+              <Ionicons name="person-add-outline" size={16} color={colors.sprout} />
               <Text style={styles.newPersonText}>Add someone new</Text>
             </Pressable>
           )
@@ -262,43 +265,43 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Brand.colors.paper, paddingHorizontal: 22 },
-  backText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
-  title: { fontFamily: Brand.fonts.display, fontSize: 24, color: Brand.colors.ink },
-  subtitle: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginTop: 4, marginBottom: 16 },
-  personCard: { backgroundColor: Brand.colors.card, borderRadius: 14, padding: 14, marginBottom: 10 },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.paper, paddingHorizontal: 22 },
+  backText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15 },
+  title: { fontFamily: Brand.fonts.display, fontSize: 24, color: colors.ink },
+  subtitle: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginTop: 4, marginBottom: 16 },
+  personCard: { backgroundColor: colors.card, borderRadius: 14, padding: 14, marginBottom: 10 },
   personRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  personEmail: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: Brand.colors.ink },
-  personSub: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginTop: 1 },
+  personEmail: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: colors.ink },
+  personSub: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginTop: 1 },
   personActions: { flexDirection: 'row', gap: 14 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  noBoardsText: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted },
+  noBoardsText: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted },
   boardChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Brand.colors.sproutTint,
+    backgroundColor: colors.sproutTint,
     borderRadius: 20,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  boardChipText: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.sproutDark },
-  pickerBox: { marginTop: 10, borderTopWidth: 1, borderTopColor: Brand.colors.line, paddingTop: 10 },
-  pickerLabel: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginBottom: 6 },
+  boardChipText: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.sproutDark },
+  pickerBox: { marginTop: 10, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+  pickerLabel: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginBottom: 6 },
   pickerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 },
-  pickerRowText: { fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
-  addBox: { backgroundColor: Brand.colors.card, borderRadius: 14, padding: 16, marginTop: 4 },
+  pickerRowText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
+  addBox: { backgroundColor: colors.card, borderRadius: 14, padding: 16, marginTop: 4 },
   input: {
-    backgroundColor: Brand.colors.stone,
+    backgroundColor: colors.stone,
     borderRadius: 10,
     padding: 12,
     fontFamily: Brand.fonts.body,
     fontSize: 14,
     marginBottom: 12,
   },
-  sendBtn: { backgroundColor: Brand.colors.sprout, borderRadius: 10, padding: 12, alignItems: 'center', marginTop: 10 },
-  sendBtnText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 14 },
+  sendBtn: { backgroundColor: colors.sprout, borderRadius: 10, padding: 12, alignItems: 'center', marginTop: 10 },
+  sendBtnText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 14 },
   newPersonBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
-  newPersonText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: Brand.colors.sprout },
-});
+  newPersonText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: colors.sprout },
+}));

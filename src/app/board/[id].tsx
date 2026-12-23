@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors } from '@/theme';
 import TaskListScreen from '@/components/task-list-screen';
 import { supabase } from '../../../lib/supabase';
 
@@ -15,6 +16,8 @@ type Board = {
 };
 
 export default function BoardRoute() {
+  const colors = useColors();
+  const styles = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [board, setBoard] = useState<Board | null>(null);
   const [isPremium, setIsPremium] = useState(false);
@@ -71,7 +74,7 @@ export default function BoardRoute() {
   if (status === 'loading') {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={Brand.colors.sprout} />
+        <ActivityIndicator color={colors.sprout} />
       </View>
     );
   }
@@ -100,16 +103,16 @@ export default function BoardRoute() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   center: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     gap: 10,
     padding: 24,
-    backgroundColor: Brand.colors.paper,
+    backgroundColor: colors.paper,
   },
-  missingTitle: { fontFamily: Brand.fonts.display, fontSize: 20, color: Brand.colors.ink },
-  missingText: { fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.muted, textAlign: 'center' },
-  backText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15, marginTop: 8 },
-});
+  missingTitle: { fontFamily: Brand.fonts.display, fontSize: 20, color: colors.ink },
+  missingText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.muted, textAlign: 'center' },
+  backText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15, marginTop: 8 },
+}));

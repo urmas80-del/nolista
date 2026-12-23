@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Modal, Platform, Pressable, Switch, Text, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors, useSkin } from '@/theme';
 import { fromDateString, parseTime, toDateString, toTimeString } from '@/utils/due-dates';
 import { getReminderSettings } from '@/utils/reminders';
 
@@ -34,6 +35,9 @@ export default function DueDatePicker({
   onPick: (value: PickedDue) => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const { dark } = useSkin();
+  const styles = useStyles();
   const [draft, setDraft] = useState(() => (value.date ? fromDateString(value.date) : new Date()));
   const [draftTime, setDraftTime] = useState<Date | null>(null);
   const [defaultTime, setDefaultTime] = useState({ hour: 9, minute: 0 });
@@ -110,8 +114,8 @@ export default function DueDatePicker({
             value={draft}
             mode="date"
             display="inline"
-            accentColor={Brand.colors.sprout}
-            themeVariant="light"
+            accentColor={colors.sprout}
+            themeVariant={dark ? 'dark' : 'light'}
             onChange={(_, date) => date && setDraft(date)}
           />
           <View style={styles.timeRow}>
@@ -126,15 +130,15 @@ export default function DueDatePicker({
                 mode="time"
                 display="compact"
                 locale="en_GB"
-                accentColor={Brand.colors.sprout}
-                themeVariant="light"
+                accentColor={colors.sprout}
+                themeVariant={dark ? 'dark' : 'light'}
                 onChange={(_, date) => date && setDraftTime(date)}
               />
             )}
             <Switch
               value={draftTime !== null}
               onValueChange={(on) => setDraftTime(on ? timeAsDate(null, defaultTime) : null)}
-              trackColor={{ true: Brand.colors.sprout }}
+              trackColor={{ true: colors.sprout }}
             />
           </View>
           <View style={styles.actions}>
@@ -175,9 +179,9 @@ export default function DueDatePicker({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((colors) => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 18 },
-  sheet: { backgroundColor: Brand.colors.card, borderRadius: 18, padding: 12 },
+  sheet: { backgroundColor: colors.card, borderRadius: 18, padding: 12 },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -185,9 +189,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: Brand.colors.line,
+    borderTopColor: colors.line,
   },
-  timeLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
+  timeLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
   actions: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -196,7 +200,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   rightActions: { flexDirection: 'row', gap: 22 },
-  clearText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.danger, fontSize: 15 },
-  cancelText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.muted, fontSize: 15 },
-  doneText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
-});
+  clearText: { fontFamily: Brand.fonts.bodyBold, color: colors.danger, fontSize: 15 },
+  cancelText: { fontFamily: Brand.fonts.bodyBold, color: colors.muted, fontSize: 15 },
+  doneText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15 },
+}));

@@ -9,7 +9,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useFonts, Fraunces_500Medium, Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces';
 import { Karla_400Regular, Karla_700Bold } from '@expo-google-fonts/karla';
 
-import { Brand } from '@/constants/brand';
+import { SkinProvider, useSkin } from '@/theme';
 import { clearReminders, syncReminders } from '@/utils/reminders';
 import { supabase } from '../../lib/supabase';
 
@@ -38,20 +38,19 @@ function openFromNotification(response: Notifications.NotificationResponse | nul
   Notifications.clearLastNotificationResponse();
 }
 
-// The brand palette is light-only, so the app is light-only (see app.json).
-const theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: Brand.colors.paper,
-    primary: Brand.colors.sprout,
-    card: Brand.colors.card,
-    border: Brand.colors.line,
-    text: Brand.colors.ink,
-  },
-};
 
+// The skin is loaded first, so every screen (and the navigation theme)
+// starts in the right colours.
 export default function RootLayout() {
+  return (
+    <SkinProvider>
+      <RootContent />
+    </SkinProvider>
+  );
+}
+
+function RootContent() {
+  const { colors, dark } = useSkin();
   const [session, setSession] = useState<Session | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [fontsLoaded] = useFonts({
@@ -105,11 +104,24 @@ export default function RootLayout() {
     return null;
   }
 
+  const theme = {
+    ...DefaultTheme,
+    dark,
+    colors: {
+      ...DefaultTheme.colors,
+      background: colors.paper,
+      primary: colors.sprout,
+      card: colors.card,
+      border: colors.line,
+      text: colors.ink,
+    },
+  };
+
   return (
     // Gesture root: needed for drag-to-reorder in lists.
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={theme}>
-        <StatusBar style="dark" />
+        <StatusBar style={dark ? 'light' : 'dark'} />
         {/* Screens draw their own headers; the Stack gives native push/back. */}
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={signedIn}>

@@ -1,4 +1,4 @@
-import { Brand } from './brand';
+import type { Palette } from './brand';
 
 export const BOARD_ICONS: Record<string, string> = {
   market: 'cart-outline',
@@ -7,12 +7,19 @@ export const BOARD_ICONS: Record<string, string> = {
   custom: 'ellipse-outline',
 };
 
-export const BOARD_ACCENTS: Record<string, { bg: string; text: string }> = {
-  market: { bg: Brand.colors.sproutTint, text: Brand.colors.sproutDark },
-  together: { bg: Brand.colors.marigoldTint, text: Brand.colors.marigoldDark },
-  focus: { bg: Brand.colors.duskTint, text: Brand.colors.duskDark },
-  custom: { bg: Brand.colors.stone, text: Brand.colors.ink },
-};
+/** Chip and icon colours per board type, in the active skin. */
+export function boardAccent(type: string, colors: Palette): { bg: string; text: string } {
+  switch (type) {
+    case 'market':
+      return { bg: colors.sproutTint, text: colors.sproutDark };
+    case 'together':
+      return { bg: colors.marigoldTint, text: colors.marigoldDark };
+    case 'focus':
+      return { bg: colors.duskTint, text: colors.duskDark };
+    default:
+      return { bg: colors.stone, text: colors.ink };
+  }
+}
 const TYPE_ORDER: Record<string, number> = { market: 0, together: 1, focus: 2, custom: 3 };
 
 /**

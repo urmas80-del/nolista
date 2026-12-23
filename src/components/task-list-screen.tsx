@@ -20,7 +20,9 @@ import ReorderableList, {
   type ReorderableListReorderEvent,
 } from 'react-native-reorderable-list';
 import { Brand } from '@/constants/brand';
-import { BOARD_ICONS, BOARD_ACCENTS } from '@/constants/boards';
+import { makeStyles, useColors } from '@/theme';
+import type { Palette } from '@/constants/brand';
+import { BOARD_ICONS, boardAccent } from '@/constants/boards';
 import ShareModal from '@/components/share-modal';
 import DueDatePicker, { type PickedDue } from '@/components/due-date-picker';
 import { dueLabel, dueStatus, timeLabel, type DueStatus } from '@/utils/due-dates';
@@ -80,15 +82,17 @@ function toTask(row: Record<string, any>): Task {
   };
 }
 
-const DUE_COLORS: Record<DueStatus, string> = {
-  overdue: Brand.colors.danger,
-  today: Brand.colors.marigoldDark,
-  soon: Brand.colors.sproutDark,
-  later: Brand.colors.muted,
-};
+function dueColors(colors: Palette): Record<DueStatus, string> {
+  return {
+    overdue: colors.danger,
+    today: colors.marigoldDark,
+    soon: colors.sproutDark,
+    later: colors.muted,
+  };
+}
 
-function dueColor(task: { is_done: boolean; due_date: string }) {
-  return task.is_done ? Brand.colors.muted : DUE_COLORS[dueStatus(task.due_date)];
+function dueColor(task: { is_done: boolean; due_date: string }, colors: Palette) {
+  return task.is_done ? colors.muted : dueColors(colors)[dueStatus(task.due_date)];
 }
 
 export default function TaskListScreen({
@@ -104,6 +108,8 @@ export default function TaskListScreen({
   onRenamed: (newName: string) => void;
   onGone: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [newTitle, setNewTitle] = useState('');
@@ -626,7 +632,7 @@ export default function TaskListScreen({
             <Text style={styles.backText}>‹ Boards</Text>
           </Pressable>
           <Pressable onPress={toggleMenu} hitSlop={10}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={Brand.colors.muted} />
+            <Ionicons name="ellipsis-horizontal" size={20} color={colors.muted} />
           </Pressable>
         </View>
 
@@ -672,13 +678,13 @@ export default function TaskListScreen({
           <View
             style={[
               styles.headerIcon,
-              { backgroundColor: BOARD_ACCENTS[board.type]?.bg ?? BOARD_ACCENTS.custom.bg },
+              { backgroundColor: boardAccent(board.type, colors).bg },
             ]}
           >
             <Ionicons
               name={(BOARD_ICONS[board.type] ?? BOARD_ICONS.custom) as any}
               size={22}
-              color={BOARD_ACCENTS[board.type]?.text ?? BOARD_ACCENTS.custom.text}
+              color={boardAccent(board.type, colors).text}
             />
           </View>
           <View style={{ flex: 1 }}>
@@ -693,7 +699,7 @@ export default function TaskListScreen({
                     onSubmitEditing={saveName}
                   />
                   <Pressable onPress={saveName} hitSlop={10}>
-                    <Ionicons name="checkmark" size={20} color={Brand.colors.sprout} />
+                    <Ionicons name="checkmark" size={20} color={colors.sprout} />
                   </Pressable>
                 </>
               ) : (
@@ -701,7 +707,7 @@ export default function TaskListScreen({
                   <Text style={styles.title}>{board.name}</Text>
                   {board.type === 'custom' && isOwner && (
                     <Pressable onPress={() => setEditingName(true)} hitSlop={10}>
-                      <Ionicons name="pencil-outline" size={14} color={Brand.colors.muted} />
+                      <Ionicons name="pencil-outline" size={14} color={colors.muted} />
                     </Pressable>
                   )}
                 </>
@@ -725,7 +731,7 @@ export default function TaskListScreen({
                 style={styles.headerAction}
                 accessibilityLabel="Invite people"
               >
-                <Ionicons name="person-add-outline" size={20} color={Brand.colors.sprout} />
+                <Ionicons name="person-add-outline" size={20} color={colors.sprout} />
               </Pressable>
             )}
             <Pressable
@@ -737,7 +743,7 @@ export default function TaskListScreen({
               <Ionicons
                 name="share-outline"
                 size={20}
-                color={isPremium ? Brand.colors.sprout : Brand.colors.muted}
+                color={isPremium ? colors.sprout : colors.muted}
               />
             </Pressable>
           </View>
@@ -745,7 +751,7 @@ export default function TaskListScreen({
       </View>
 
       {loading ? (
-        <ActivityIndicator color="#4C7A5E" style={{ marginTop: 40 }} />
+        <ActivityIndicator color={colors.sprout} style={{ marginTop: 40 }} />
       ) : (
         <ReorderableList
           data={tasks}
@@ -777,7 +783,7 @@ export default function TaskListScreen({
                 style={styles.suggestDeleteBtn}
                 hitSlop={10}
               >
-                <Ionicons name="trash-outline" size={15} color={Brand.colors.faint} />
+                <Ionicons name="trash-outline" size={15} color={colors.faint} />
               </Pressable>
             </View>
           ))}
@@ -817,8 +823,8 @@ export default function TaskListScreen({
       {newDueDate && (
         <View style={styles.newDueRow}>
           <Pressable style={styles.newDueChip} onPress={() => setDateTarget('new')}>
-            <Ionicons name="calendar-outline" size={13} color={DUE_COLORS[dueStatus(newDueDate)]} />
-            <Text style={[styles.dueTagText, { color: DUE_COLORS[dueStatus(newDueDate)] }]}>
+            <Ionicons name="calendar-outline" size={13} color={dueColors(colors)[dueStatus(newDueDate)]} />
+            <Text style={[styles.dueTagText, { color: dueColors(colors)[dueStatus(newDueDate)] }]}>
               Due {dueLabel(newDueDate)}
               {newDueTime ? ` · ${timeLabel(newDueTime)}` : ''}
             </Text>
@@ -831,7 +837,7 @@ export default function TaskListScreen({
             hitSlop={10}
             accessibilityLabel="Remove date"
           >
-            <Ionicons name="close-circle" size={16} color={Brand.colors.muted} />
+            <Ionicons name="close-circle" size={16} color={colors.muted} />
           </Pressable>
         </View>
       )}
@@ -842,14 +848,14 @@ export default function TaskListScreen({
           <Ionicons
             name="calendar-outline"
             size={20}
-            color={newDueDate ? Brand.colors.sprout : Brand.colors.muted}
+            color={newDueDate ? colors.sprout : colors.muted}
           />
         </Pressable>
         <Pressable onPress={toggleRecurrencePicker} style={styles.repeatBtn}>
           <Ionicons
             name="repeat-outline"
             size={20}
-            color={recurrenceRule ? Brand.colors.sprout : Brand.colors.muted}
+            color={recurrenceRule ? colors.sprout : colors.muted}
           />
         </Pressable>
         <TextInput
@@ -904,8 +910,10 @@ function TaskRow({
   onPickDate: (task: Task) => void;
   onDelete: (task: Task) => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const drag = useReorderableDrag();
-  const color = item.due_date ? dueColor({ ...item, due_date: item.due_date }) : undefined;
+  const color = item.due_date ? dueColor({ ...item, due_date: item.due_date }, colors) : undefined;
 
   // New-item glow: show, hold, then fade out.
   const [glowOpacity] = useState(() => new Animated.Value(0));
@@ -927,7 +935,7 @@ function TaskRow({
         hitSlop={{ top: 8, bottom: 8, left: 10 }}
         accessibilityLabel="Drag to reorder"
       >
-        <Ionicons name="reorder-two" size={18} color={Brand.colors.faint} />
+        <Ionicons name="reorder-two" size={18} color={colors.faint} />
       </Pressable>
       <Pressable
         style={styles.rowMain}
@@ -952,7 +960,7 @@ function TaskRow({
               )}
               {item.recurrence_rule && (
                 <>
-                  <Ionicons name="repeat-outline" size={12} color={Brand.colors.sprout} />
+                  <Ionicons name="repeat-outline" size={12} color={colors.sprout} />
                   <Text style={styles.recurrenceTagText}>
                     {item.recurrence_rule[0].toUpperCase() + item.recurrence_rule.slice(1)}
                   </Text>
@@ -969,18 +977,18 @@ function TaskRow({
           hitSlop={8}
           accessibilityLabel="Set due date"
         >
-          <Ionicons name="calendar-outline" size={17} color={Brand.colors.faint} />
+          <Ionicons name="calendar-outline" size={17} color={colors.faint} />
         </Pressable>
       )}
       <Pressable onPress={() => onDelete(item)} style={styles.deleteBtn} hitSlop={10}>
-        <Ionicons name="trash-outline" size={17} color={Brand.colors.faint} />
+        <Ionicons name="trash-outline" size={17} color={colors.faint} />
       </Pressable>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Brand.colors.paper },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.paper },
   // zIndex keeps the ⋯ menu above the list when it hangs below the header.
   header: { paddingHorizontal: 22, marginBottom: 10, position: 'relative', zIndex: 10, elevation: 10 },
   headerTopRow: {
@@ -989,7 +997,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
-  backText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
+  backText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15 },
   menuBackdrop: {
     position: 'absolute',
     top: -100,
@@ -1002,11 +1010,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 34,
     right: 22,
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     borderRadius: 12,
     paddingVertical: 4,
     minWidth: 170,
-    shadowColor: Brand.colors.shadow,
+    shadowColor: colors.shadow,
     shadowOpacity: 0.14,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -1014,8 +1022,8 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   dropdownItem: { paddingVertical: 11, paddingHorizontal: 16 },
-  dropdownItemText: { fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
-  dropdownItemDanger: { color: Brand.colors.danger },
+  dropdownItemText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
+  dropdownItemDanger: { color: colors.danger },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   headerIcon: {
     width: 48,
@@ -1024,24 +1032,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  title: { fontFamily: Brand.fonts.display, fontSize: 26, color: Brand.colors.ink },
+  title: { fontFamily: Brand.fonts.display, fontSize: 26, color: colors.ink },
   nameInput: {
     fontFamily: Brand.fonts.display,
     fontSize: 22,
-    color: Brand.colors.ink,
+    color: colors.ink,
     borderBottomWidth: 1.4,
-    borderBottomColor: Brand.colors.sprout,
+    borderBottomColor: colors.sprout,
     minWidth: 140,
     paddingVertical: 2,
   },
-  count: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginTop: 2 },
-  shared: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: Brand.colors.sprout, marginTop: 2 },
+  count: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
+  shared: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: colors.sprout, marginTop: 2 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 'auto' },
   headerAction: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1052,11 +1060,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.colors.line,
+    borderBottomColor: colors.line,
     // Opaque, so a dragged row hides the ones it passes over.
-    backgroundColor: Brand.colors.paper,
+    backgroundColor: colors.paper,
   },
-  glow: { ...StyleSheet.absoluteFill, backgroundColor: Brand.colors.glow },
+  glow: { ...StyleSheet.absoluteFill, backgroundColor: colors.glow },
   dragHandle: { paddingRight: 8, paddingVertical: 4, marginLeft: -6 },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
   checkbox: {
@@ -1064,11 +1072,11 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.6,
-    borderColor: Brand.colors.border,
+    borderColor: colors.border,
   },
-  checkboxChecked: { backgroundColor: Brand.colors.sprout, borderColor: Brand.colors.sprout },
-  taskName: { fontFamily: Brand.fonts.body, fontSize: 15.5, color: Brand.colors.ink },
-  taskDone: { color: Brand.colors.faint, textDecorationLine: 'line-through' },
+  checkboxChecked: { backgroundColor: colors.sprout, borderColor: colors.sprout },
+  taskName: { fontFamily: Brand.fonts.body, fontSize: 15.5, color: colors.ink },
+  taskDone: { color: colors.faint, textDecorationLine: 'line-through' },
   recurrenceTag: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   dueTag: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 8 },
   dueTagText: { fontFamily: Brand.fonts.bodyBold, fontSize: 11.5 },
@@ -1077,20 +1085,20 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     paddingVertical: 5,
     paddingHorizontal: 10,
   },
-  recurrenceTagText: { fontFamily: Brand.fonts.body, fontSize: 11.5, color: Brand.colors.sprout },
+  recurrenceTagText: { fontFamily: Brand.fonts.body, fontSize: 11.5, color: colors.sprout },
   deleteBtn: { paddingHorizontal: 8, paddingVertical: 4 },
   suggestList: {
     marginHorizontal: 16,
     marginBottom: 6,
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: Brand.colors.shadow,
+    shadowColor: colors.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -1100,7 +1108,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: Brand.colors.lineSoft,
+    borderBottomColor: colors.lineSoft,
   },
   suggestMain: {
     flex: 1,
@@ -1111,8 +1119,8 @@ const styles = StyleSheet.create({
     paddingLeft: 16,
     paddingRight: 8,
   },
-  suggestName: { fontFamily: Brand.fonts.body, fontSize: 15, color: Brand.colors.ink },
-  suggestMeta: { fontFamily: Brand.fonts.body, fontSize: 11.5, color: Brand.colors.muted },
+  suggestName: { fontFamily: Brand.fonts.body, fontSize: 15, color: colors.ink },
+  suggestMeta: { fontFamily: Brand.fonts.body, fontSize: 11.5, color: colors.muted },
   suggestDeleteBtn: { paddingHorizontal: 14, paddingVertical: 12 },
   repeatBtn: { justifyContent: 'center', paddingHorizontal: 6 },
   recurrenceBar: {
@@ -1126,31 +1134,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: Brand.colors.card,
+    backgroundColor: colors.card,
     borderWidth: 1,
-    borderColor: Brand.colors.border,
+    borderColor: colors.border,
   },
-  ruleChipActive: { backgroundColor: Brand.colors.sprout, borderColor: Brand.colors.sprout },
-  ruleChipText: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: Brand.colors.ink },
-  ruleChipTextActive: { color: '#fff', fontFamily: Brand.fonts.bodyBold },
+  ruleChipActive: { backgroundColor: colors.sprout, borderColor: colors.sprout },
+  ruleChipText: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: colors.ink },
+  ruleChipTextActive: { color: colors.onAccent, fontFamily: Brand.fonts.bodyBold },
   strategyToggle: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: Brand.colors.stone,
+    backgroundColor: colors.stone,
   },
-  strategyText: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: Brand.colors.ink },
+  strategyText: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: colors.ink },
   addRow: {
     flexDirection: 'row',
     gap: 10,
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: Brand.colors.line,
-    backgroundColor: Brand.colors.card,
+    borderTopColor: colors.line,
+    backgroundColor: colors.card,
   },
   addInput: {
     flex: 1,
-    backgroundColor: Brand.colors.lineSoft,
+    backgroundColor: colors.lineSoft,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 44,
@@ -1158,10 +1166,10 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   addBtn: {
-    backgroundColor: Brand.colors.sprout,
+    backgroundColor: colors.sprout,
     borderRadius: 12,
     paddingHorizontal: 18,
     justifyContent: 'center',
   },
-  addBtnText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 15 },
-});
+  addBtnText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 15 },
+}));

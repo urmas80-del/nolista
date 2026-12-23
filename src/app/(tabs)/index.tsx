@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Alert, AppState } from 'react-native';
+import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
-import { BOARD_ICONS, BOARD_ACCENTS, sortBoards } from '@/constants/boards';
+import { makeStyles, useColors } from '@/theme';
+import { BOARD_ICONS, boardAccent, sortBoards } from '@/constants/boards';
 import { friendlyError } from '@/utils/errors';
 import { supabase } from '../../../lib/supabase';
 import CreateBoardModal from '@/components/create-board-modal';
@@ -32,6 +33,8 @@ type PendingInvite = {
 };
 
 export default function Home() {
+  const colors = useColors();
+  const styles = useStyles();
   const [boards, setBoards] = useState<Board[]>([]);
   const [loading, setLoading] = useState(true);
   const [pendingInvites, setPendingInvites] = useState<PendingInvite[]>([]);
@@ -217,7 +220,7 @@ export default function Home() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator color={Brand.colors.sprout} />
+        <ActivityIndicator color={colors.sprout} />
       </View>
     );
   }
@@ -245,7 +248,7 @@ export default function Home() {
       <View style={styles.titleRow}>
   <Text style={styles.title}>Nolista</Text>
   <Pressable onPress={() => router.push('/people')} hitSlop={10} style={{ marginLeft: 15 }}>
-    <Ionicons name="people-circle-outline" size={40} color={Brand.colors.sprout} />
+    <Ionicons name="people-circle-outline" size={40} color={colors.sprout} />
   </Pressable>
   <View style={{ flex: 1 }} />
   <Pressable
@@ -260,7 +263,7 @@ export default function Home() {
     <Ionicons
       name={pendingInvites.length > 0 ? 'notifications' : 'notifications-outline'}
       size={26}
-      color={pendingInvites.length > 0 ? Brand.colors.marigoldDark : Brand.colors.muted}
+      color={pendingInvites.length > 0 ? colors.marigoldDark : colors.muted}
     />
     {pendingInvites.length > 0 && (
       <View style={styles.badge}>
@@ -292,7 +295,7 @@ export default function Home() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => {
-          const accent = BOARD_ACCENTS[item.type] ?? BOARD_ACCENTS.custom;
+          const accent = boardAccent(item.type, colors);
           const icon = BOARD_ICONS[item.type] ?? BOARD_ICONS.custom;
           return (
             <Pressable
@@ -320,7 +323,7 @@ export default function Home() {
         }}
         ListFooterComponent={
           <Pressable style={styles.newBoardBtn} onPress={handleNewBoardPress}>
-            <Ionicons name="add-circle-outline" size={18} color={Brand.colors.sprout} />
+            <Ionicons name="add-circle-outline" size={18} color={colors.sprout} />
             <Text style={styles.newBoardText}>New board</Text>
           </Pressable>
         }
@@ -339,16 +342,16 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Brand.colors.stone, paddingTop: 60, paddingHorizontal: 22 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: Brand.colors.stone },
-  errorText: { fontFamily: Brand.fonts.display, fontSize: 18, color: Brand.colors.ink },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.stone, paddingTop: 60, paddingHorizontal: 22 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.stone },
+  errorText: { fontFamily: Brand.fonts.display, fontSize: 18, color: colors.ink },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
-  title: { fontFamily: Brand.fonts.displayItalic, fontSize: 30, color: Brand.colors.ink },
-  subtitle: { fontFamily: Brand.fonts.body, fontSize: 13, color: Brand.colors.muted, marginTop: 4, marginBottom: 20 },
+  title: { fontFamily: Brand.fonts.displayItalic, fontSize: 30, color: colors.ink },
+  subtitle: { fontFamily: Brand.fonts.body, fontSize: 13, color: colors.muted, marginTop: 4, marginBottom: 20 },
   list: { gap: 16, paddingBottom: 20 },
   card: {
-    backgroundColor: Brand.colors.paper,
+    backgroundColor: colors.paper,
     borderRadius: 18,
     padding: 18,
     flexDirection: 'row',
@@ -357,8 +360,8 @@ const styles = StyleSheet.create({
   },
   iconCircle: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
   cardText: { flex: 1 },
-  cardName: { fontFamily: Brand.fonts.display, fontSize: 18, color: Brand.colors.ink },
-  cardShared: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginTop: 2 },
+  cardName: { fontFamily: Brand.fonts.display, fontSize: 18, color: colors.ink },
+  cardShared: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   chipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 12 },
   badge: {
@@ -369,18 +372,18 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     paddingHorizontal: 4,
-    backgroundColor: Brand.colors.danger,
+    backgroundColor: colors.danger,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  badgeText: { fontFamily: Brand.fonts.bodyBold, fontSize: 11, color: '#fff' },
-  inviteBanner: { backgroundColor: Brand.colors.marigoldTint, borderRadius: 14, padding: 14, marginBottom: 16 },
-  inviteText: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: Brand.colors.marigoldDark, marginBottom: 10 },
+  badgeText: { fontFamily: Brand.fonts.bodyBold, fontSize: 11, color: colors.onAccent },
+  inviteBanner: { backgroundColor: colors.marigoldTint, borderRadius: 14, padding: 14, marginBottom: 16 },
+  inviteText: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: colors.marigoldDark, marginBottom: 10 },
   inviteActions: { flexDirection: 'row', gap: 8 },
-  inviteAccept: { backgroundColor: Brand.colors.marigoldDark, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 },
-  inviteAcceptText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 13 },
-  inviteDecline: { borderWidth: 1.4, borderColor: Brand.colors.marigoldDark, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 },
-  inviteDeclineText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.marigoldDark, fontSize: 13 },
+  inviteAccept: { backgroundColor: colors.marigoldDark, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 },
+  inviteAcceptText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 13 },
+  inviteDecline: { borderWidth: 1.4, borderColor: colors.marigoldDark, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 },
+  inviteDeclineText: { fontFamily: Brand.fonts.bodyBold, color: colors.marigoldDark, fontSize: 13 },
   newBoardBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
-  newBoardText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: Brand.colors.sprout },
-});
+  newBoardText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: colors.sprout },
+}));

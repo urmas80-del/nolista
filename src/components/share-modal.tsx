@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable, StyleSheet, FlatList } from 'react-native';
+import { Modal, View, Text, TextInput, Pressable, FlatList } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
+import { makeStyles, useColors } from '@/theme';
 import { friendlyError } from '@/utils/errors';
 import { sendInvite } from '@/utils/invite';
 import { supabase } from '../../lib/supabase';
@@ -21,6 +22,8 @@ export default function ShareModal({
   boardName: string;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [email, setEmail] = useState('');
   const [collaborators, setCollaborators] = useState<Collaborator[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
@@ -142,7 +145,7 @@ export default function ShareModal({
               <View key={inv.id} style={styles.row}>
                 <Text style={styles.rowText}>{inv.invited_email}</Text>
                 <Pressable onPress={() => revokeInvite(inv.id)} hitSlop={10}>
-                  <Ionicons name="close-circle-outline" size={18} color={Brand.colors.muted} />
+                  <Ionicons name="close-circle-outline" size={18} color={colors.muted} />
                 </Pressable>
               </View>
             ))}
@@ -163,7 +166,7 @@ export default function ShareModal({
           <View style={styles.suggestBox}>
             {matchingContacts.slice(0, 5).map((c) => (
               <Pressable key={c.contact_email} style={styles.suggestRow} onPress={() => sendInviteTo(c.contact_email)}>
-                <Ionicons name="person-circle-outline" size={16} color={Brand.colors.sprout} />
+                <Ionicons name="person-circle-outline" size={16} color={colors.sprout} />
                 <Text style={styles.suggestText}>{c.contact_email}</Text>
               </Pressable>
             ))}
@@ -183,25 +186,25 @@ export default function ShareModal({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: Brand.colors.paper, paddingTop: 60, paddingHorizontal: 22 },
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.paper, paddingTop: 60, paddingHorizontal: 22 },
   closeBtn: { marginBottom: 10 },
-  closeText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
-  title: { fontFamily: Brand.fonts.display, fontSize: 24, color: Brand.colors.ink, marginBottom: 20 },
-  sectionLabel: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginBottom: 8, marginTop: 16 },
+  closeText: { fontFamily: Brand.fonts.bodyBold, color: colors.sprout, fontSize: 15 },
+  title: { fontFamily: Brand.fonts.display, fontSize: 24, color: colors.ink, marginBottom: 20 },
+  sectionLabel: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginBottom: 8, marginTop: 16 },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.colors.line,
+    borderBottomColor: colors.line,
   },
-  rowText: { fontFamily: Brand.fonts.body, fontSize: 14.5, color: Brand.colors.ink },
-  roleTag: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted },
-  emptyText: { fontFamily: Brand.fonts.body, fontSize: 13, color: Brand.colors.muted },
-  input: { backgroundColor: Brand.colors.card, borderRadius: 12, padding: 14, fontFamily: Brand.fonts.body, fontSize: 15, marginBottom: 6 },
-  suggestBox: { backgroundColor: Brand.colors.card, borderRadius: 12, marginBottom: 10, overflow: 'hidden' },
+  rowText: { fontFamily: Brand.fonts.body, fontSize: 14.5, color: colors.ink },
+  roleTag: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted },
+  emptyText: { fontFamily: Brand.fonts.body, fontSize: 13, color: colors.muted },
+  input: { backgroundColor: colors.card, borderRadius: 12, padding: 14, fontFamily: Brand.fonts.body, fontSize: 15, marginBottom: 6 },
+  suggestBox: { backgroundColor: colors.card, borderRadius: 12, marginBottom: 10, overflow: 'hidden' },
   suggestRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -209,12 +212,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.colors.lineSoft,
+    borderBottomColor: colors.lineSoft,
   },
-  suggestText: { fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
-  hint: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginBottom: 10 },
-  sent: { color: Brand.colors.sproutDark, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
-  error: { color: Brand.colors.danger, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
-  sendBtn: { backgroundColor: Brand.colors.sprout, borderRadius: 12, padding: 14, alignItems: 'center' },
-  sendBtnText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 15 },
-});
+  suggestText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
+  hint: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginBottom: 10 },
+  sent: { color: colors.sproutDark, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
+  error: { color: colors.danger, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
+  sendBtn: { backgroundColor: colors.sprout, borderRadius: 12, padding: 14, alignItems: 'center' },
+  sendBtnText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 15 },
+}));
