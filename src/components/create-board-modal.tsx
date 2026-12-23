@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable, Switch, Alert } from 'react-native';
+import { Modal, View, Text, TextInput, Pressable, Switch } from 'react-native';
 import { Brand } from '@/constants/brand';
 import { makeStyles, useColors } from '@/theme';
 import { friendlyError } from '@/utils/errors';
+import { showAlert } from '@/utils/dialog';
 import { supabase } from '../../lib/supabase';
 
 export default function CreateBoardModal({
@@ -36,7 +37,7 @@ export default function CreateBoardModal({
     setSaving(false);
 
     if (error) {
-      Alert.alert('Could not create board', friendlyError(error));
+      showAlert('Could not create board', friendlyError(error));
       return;
     }
 

@@ -6,12 +6,13 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Share,
+  Platform,
   Animated,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -31,6 +32,7 @@ import { friendlyError } from '@/utils/errors';
 import { moveItem, newSinceLastVisit, removeById, sortByPosition, upsertById } from '@/utils/task-list';
 import { listAsText } from '@/utils/list-text';
 import { sharedWithLabel } from '@/utils/names';
+import { showAlert } from '@/utils/dialog';
 import { supabase } from '../../lib/supabase';
 
 type Task = {
@@ -278,7 +280,7 @@ export default function TaskListScreen({
     const { error } = await supabase.from('board_item_cache').delete().eq('id', s.id);
     if (error) {
       setSuggestions((current) => [s, ...current]);
-      Alert.alert('Could not remove suggestion', friendlyError(error));
+      showAlert('Could not remove suggestion', friendlyError(error));
     }
   }
 
@@ -293,7 +295,7 @@ export default function TaskListScreen({
     if (error) {
       // Silent refreshes keep the current list; a failed first load would
       // look like an empty board, so say so.
-      if (showSpinner) Alert.alert('Could not load items', friendlyError(error));
+      if (showSpinner) showAlert('Could not load items', friendlyError(error));
       else console.log('loadTasks error:', error.message);
     } else {
       setTasks(sortByPosition(data ?? []));
@@ -326,7 +328,7 @@ export default function TaskListScreen({
     setNewDueTime(null);
 
     if (error) {
-      Alert.alert('Could not add item', friendlyError(error));
+      showAlert('Could not add item', friendlyError(error));
       return;
     }
 
@@ -344,7 +346,7 @@ export default function TaskListScreen({
 
     if (error) {
       upsertTask(task); // roll back the optimistic tick
-      Alert.alert('Could not update item', friendlyError(error));
+      showAlert('Could not update item', friendlyError(error));
       return;
     }
 
@@ -362,7 +364,7 @@ export default function TaskListScreen({
     const { error } = await supabase.from('tasks').update(due).eq('id', task.id);
     if (error) {
       upsertTask(task); // roll back
-      Alert.alert('Could not set the date', friendlyError(error));
+      showAlert('Could not set the date', friendlyError(error));
     }
   }
 
@@ -381,7 +383,7 @@ export default function TaskListScreen({
       deleteTask(task);
       return;
     }
-    Alert.alert('Delete this item?', task.title, [
+    showAlert('Delete this item?', task.title, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -395,7 +397,7 @@ export default function TaskListScreen({
     removeTask(task.id);
     const { error } = await supabase.from('tasks').delete().eq('id', task.id);
     if (error) {
-      Alert.alert('Could not delete item', friendlyError(error));
+      showAlert('Could not delete item', friendlyError(error));
       loadTasks(false); // put it back in its original position
     }
   }
@@ -411,14 +413,14 @@ export default function TaskListScreen({
     );
     const failed = results.find((r) => r.error);
     if (failed?.error) {
-      Alert.alert('Could not move item', friendlyError(failed.error));
+      showAlert('Could not move item', friendlyError(failed.error));
       loadTasks(false); // back to the saved order
     }
   }
 
   function toggleRecurrencePicker() {
     if (!isPremium) {
-      Alert.alert('Premium feature', 'Recurring tasks are part of Nolista Premium.');
+      showAlert('Premium feature', 'Recurring tasks are part of Nolista Premium.');
       return;
     }
     setPickerOpen((open) => !open);
@@ -434,7 +436,7 @@ export default function TaskListScreen({
     const { error } = await supabase.from('task_sheets').update({ name: trimmed }).eq('id', board.id);
     setEditingName(false);
     if (error) {
-      Alert.alert('Could not rename board', friendlyError(error));
+      showAlert('Could not rename board', friendlyError(error));
       return;
     }
     onRenamed(trimmed);
@@ -453,14 +455,14 @@ export default function TaskListScreen({
       .eq('is_done', true);
 
     if (error) {
-      Alert.alert('Could not clear completed items', friendlyError(error));
+      showAlert('Could not clear completed items', friendlyError(error));
       loadTasks(false);
     }
   }
 
   function confirmClearList() {
     setMenuOpen(false);
-    Alert.alert(
+    showAlert(
       'Clear list?',
       `This removes every item in ${board.name}, done or not. Suggestion history stays, so you can quickly add things back.`,
       [
@@ -474,20 +476,26 @@ export default function TaskListScreen({
     setTasks([]);
     const { error } = await supabase.from('tasks').delete().eq('sheet_id', board.id);
     if (error) {
-      Alert.alert('Could not clear the list', friendlyError(error));
+      showAlert('Could not clear the list', friendlyError(error));
       loadTasks(false);
     }
   }
 
   async function sendAsText() {
     if (!isPremium) {
-      Alert.alert('Premium feature', 'Sending a list as text (WhatsApp, SMS…) is part of Nolista Premium.');
+      showAlert('Premium feature', 'Sending a list as text (WhatsApp, SMS…) is part of Nolista Premium.');
       return;
     }
     try {
+      // Browsers mostly have no share sheet: copy instead, ready to paste.
+      if (Platform.OS === 'web') {
+        await Clipboard.setStringAsync(listAsText(board, tasks));
+        showAlert('Copied', 'The list is on your clipboard. Paste it into WhatsApp, an email or a message.');
+        return;
+      }
       await Share.share({ message: listAsText(board, tasks) });
     } catch (e) {
-      Alert.alert('Could not share', e instanceof Error ? e.message : String(e));
+      showAlert('Could not share', e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -517,7 +525,7 @@ export default function TaskListScreen({
   function confirmMergeInto(target: SameTypeBoard) {
     setMenuOpen(false);
     const owner = target.member_names?.[0] ?? 'the shared';
-    Alert.alert(
+    showAlert(
       `Merge into ${owner}’s ${typeName}?`,
       `Your items, suggestions and the people you shared this board with move there, ` +
         `so everyone uses one list. You can unmerge later.`,
@@ -528,7 +536,7 @@ export default function TaskListScreen({
           onPress: async () => {
             const { error } = await supabase.rpc('merge_into_board', { p_target: target.id });
             if (error) {
-              Alert.alert('Could not merge', friendlyError(error));
+              showAlert('Could not merge', friendlyError(error));
               return;
             }
             openBoard(target.id);
@@ -540,7 +548,7 @@ export default function TaskListScreen({
 
   function confirmUnmerge() {
     setMenuOpen(false);
-    Alert.alert(
+    showAlert(
       `Unmerge ${board.name}?`,
       `You get your own ${typeName} back with your items, and the people you brought in when you ` +
         `merged move back to it. You stay on this shared board too.`,
@@ -551,7 +559,7 @@ export default function TaskListScreen({
           onPress: async () => {
             const { data, error } = await supabase.rpc('unmerge_board', { p_board: board.id });
             if (error) {
-              Alert.alert('Could not unmerge', friendlyError(error));
+              showAlert('Could not unmerge', friendlyError(error));
               return;
             }
             if (data) openBoard(data as string);
@@ -564,7 +572,7 @@ export default function TaskListScreen({
 
   function confirmMerge() {
     setMenuOpen(false);
-    Alert.alert(
+    showAlert(
       `Merge your ${typeName} into this board?`,
       `Your own ${typeName} items, suggestions and the people you shared it with move here, ` +
         `so everyone uses one list. You can unmerge later.`,
@@ -578,16 +586,16 @@ export default function TaskListScreen({
   async function mergeIntoThis() {
     const { error } = await supabase.rpc('merge_into_board', { p_target: board.id });
     if (error) {
-      Alert.alert('Could not merge', friendlyError(error));
+      showAlert('Could not merge', friendlyError(error));
       return;
     }
     loadTasks(false);
-    Alert.alert('Merged', 'Your items are on this board now.');
+    showAlert('Merged', 'Your items are on this board now.');
   }
 
   function confirmLeave() {
     setMenuOpen(false);
-    Alert.alert(
+    showAlert(
       `Leave ${board.name}?`,
       builtIn
         ? `You’ll keep your own ${board.name} with a copy of these items. Changes stop syncing with the others.`
@@ -606,7 +614,7 @@ export default function TaskListScreen({
       .eq('sheet_id', board.id)
       .eq('user_id', myId ?? '');
     if (error) {
-      Alert.alert('Could not leave board', friendlyError(error));
+      showAlert('Could not leave board', friendlyError(error));
       return;
     }
     onGone();

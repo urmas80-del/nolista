@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, Pressable, ActivityIndicator, Alert, AppState } from 'react-native';
+import { View, Text, FlatList, Pressable, ActivityIndicator, AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
@@ -10,6 +10,7 @@ import { supabase } from '../../../lib/supabase';
 import CreateBoardModal from '@/components/create-board-modal';
 import NameModal from '@/components/name-modal';
 import { personName, sharedWithLabel } from '@/utils/names';
+import { showAlert } from '@/utils/dialog';
 
 // "Not now" on the name prompt lasts until the app is closed.
 let namePromptDismissed = false;
@@ -58,6 +59,12 @@ export default function Home() {
   // New invites show up live, and everything refreshes when the app comes
   // back to the front (e.g. after someone sent an invite while it was closed).
   useEffect(() => {
+    // Load on first display too: on a cold start the tab's focus event can be
+    // missed, which left Home waiting until you switched tabs and back.
+    loadBoards();
+    loadInvites();
+    loadProfile();
+
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
 
@@ -168,7 +175,7 @@ export default function Home() {
       return;
     }
     const from = invite.profiles ? personName(invite.profiles) : 'their';
-    Alert.alert(
+    showAlert(
       `Merge your ${own.name}?`,
       `You already have a ${own.name} with ${own.totalCount} item${own.totalCount === 1 ? '' : 's'}. ` +
         `Merge it into ${from}’s board so everyone shares one list, or keep both?`,
@@ -187,7 +194,7 @@ export default function Home() {
         .update({ status: 'declined' })
         .eq('id', invite.id);
       if (error) {
-        Alert.alert('Could not decline invite', friendlyError(error));
+        showAlert('Could not decline invite', friendlyError(error));
         return;
       }
       setPendingInvites((current) => current.filter((i) => i.id !== invite.id));
@@ -200,7 +207,7 @@ export default function Home() {
     });
 
     if (error) {
-      Alert.alert('Could not join board', friendlyError(error));
+      showAlert('Could not join board', friendlyError(error));
       loadInvites();
       return;
     }
@@ -211,7 +218,7 @@ export default function Home() {
 
   function handleNewBoardPress() {
     if (!isPremium) {
-      Alert.alert('Premium feature', 'Custom boards are part of Nolista Premium.');
+      showAlert('Premium feature', 'Custom boards are part of Nolista Premium.');
       return;
     }
     setCreateOpen(true);
@@ -254,7 +261,7 @@ export default function Home() {
   <Pressable
     onPress={() =>
       pendingInvites.length === 0
-        ? Alert.alert('No invites', 'When someone invites you to a board, it shows up here.')
+        ? showAlert('No invites', 'When someone invites you to a board, it shows up here.')
         : setInvitesOpen((open) => !open)
     }
     hitSlop={10}

@@ -1,9 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
   Pressable,
-  Alert,
   ScrollView,
   ActivityIndicator,
   Switch,
@@ -21,6 +20,7 @@ import { SKINS, type SkinId } from '@/constants/brand';
 import { boardAccent, sortBoards } from '@/constants/boards';
 import { friendlyError } from '@/utils/errors';
 import NameModal from '@/components/name-modal';
+import { showAlert } from '@/utils/dialog';
 import {
   askForPermission,
   getReminderSettings,
@@ -58,6 +58,13 @@ export default function Settings() {
   const [nameOpen, setNameOpen] = useState(false);
   const [reminders, setReminders] = useState<ReminderSettings | null>(null);
 
+  // First display (the focus event can be missed on a cold start)...
+  useEffect(() => {
+    loadBoards();
+    getReminderSettings().then(setReminders);
+  }, []);
+
+  // ...and every return to the tab, so it stays current.
   useFocusEffect(
     useCallback(() => {
       loadBoards();
@@ -69,7 +76,7 @@ export default function Settings() {
     setReminders(next);
     await saveReminderSettings(next);
     if (next.enabled && !(await askForPermission())) {
-      Alert.alert(
+      showAlert(
         'Notifications are off',
         'Allow notifications for Nolista in your phone settings to get reminders.',
         [
@@ -99,7 +106,7 @@ export default function Settings() {
       .order('created_at', { ascending: true });
 
     if (error) {
-      Alert.alert('Could not load boards', friendlyError(error));
+      showAlert('Could not load boards', friendlyError(error));
       return;
     }
 
@@ -116,14 +123,14 @@ export default function Settings() {
   async function clearHistory(board: Board) {
     const { error } = await supabase.from('board_item_cache').delete().eq('sheet_id', board.id);
     if (error) {
-      Alert.alert('Could not clear history', friendlyError(error));
+      showAlert('Could not clear history', friendlyError(error));
       return;
     }
-    Alert.alert('Cleared', `${board.name}'s suggestion history has been cleared.`);
+    showAlert('Cleared', `${board.name}'s suggestion history has been cleared.`);
   }
 
   function confirmClear(board: Board) {
-    Alert.alert(
+    showAlert(
       `Clear ${board.name}'s history?`,
       "This clears everything it remembers. Your current list stays exactly as it is.",
       [
@@ -134,7 +141,7 @@ export default function Settings() {
   }
 
   function confirmDeleteBoard(board: Board) {
-    Alert.alert(
+    showAlert(
       `Delete ${board.name}?`,
       'This permanently deletes the board, all its items, its suggestion history, and removes anyone it was shared with. This cannot be undone.',
       [
@@ -148,14 +155,14 @@ export default function Settings() {
     setBoards((current) => current.filter((b) => b.id !== board.id));
     const { error } = await supabase.from('task_sheets').delete().eq('id', board.id);
     if (error) {
-      Alert.alert('Could not delete board', friendlyError(error));
+      showAlert('Could not delete board', friendlyError(error));
       loadBoards();
     }
   }
 
   async function signOut() {
     const { error } = await supabase.auth.signOut();
-    if (error) Alert.alert('Could not sign out', friendlyError(error));
+    if (error) showAlert('Could not sign out', friendlyError(error));
   }
 
   function confirmDeleteAccount() {
@@ -167,7 +174,7 @@ export default function Settings() {
             .join(', ')}.`
         : '';
 
-    Alert.alert(
+    showAlert(
       'Delete your account?',
       'This permanently deletes your account, your boards and everything in them, ' +
         'your suggestion history and your sharing circle. Items you added to other ' +
@@ -179,7 +186,7 @@ export default function Settings() {
           text: 'Continue',
           style: 'destructive',
           onPress: () =>
-            Alert.alert('This cannot be undone', 'Delete your Nolista account now?', [
+            showAlert('This cannot be undone', 'Delete your Nolista account now?', [
               { text: 'Cancel', style: 'cancel' },
               { text: 'Delete account', style: 'destructive', onPress: deleteAccount },
             ]),
@@ -193,7 +200,7 @@ export default function Settings() {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) {
       setDeleting(false);
-      Alert.alert('Could not delete account', friendlyError(error));
+      showAlert('Could not delete account', friendlyError(error));
       return;
     }
     // The user no longer exists on the server, so only clear the local

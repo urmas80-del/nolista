@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { DefaultTheme, Stack, ThemeProvider, router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import * as SplashScreen from 'expo-splash-screen';
@@ -10,6 +10,7 @@ import { useFonts, Fraunces_500Medium, Fraunces_500Medium_Italic } from '@expo-g
 import { Karla_400Regular, Karla_700Bold } from '@expo-google-fonts/karla';
 
 import { SkinProvider, useSkin } from '@/theme';
+import DialogHost from '@/components/dialog-host';
 import { clearReminders, syncReminders } from '@/utils/reminders';
 import { supabase } from '../../lib/supabase';
 
@@ -119,7 +120,9 @@ function RootContent() {
 
   return (
     // Gesture root: needed for drag-to-reorder in lists.
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.stone }}>
+      {/* Web: keep the phone-style layout readable on wide screens. */}
+      <View style={Platform.OS === 'web' ? { flex: 1, width: '100%', maxWidth: 720, alignSelf: 'center' } : { flex: 1 }}>
       <ThemeProvider value={theme}>
         <StatusBar style={dark ? 'light' : 'dark'} />
         {/* Screens draw their own headers; the Stack gives native push/back. */}
@@ -133,7 +136,9 @@ function RootContent() {
             <Stack.Screen name="sign-in" />
           </Stack.Protected>
         </Stack>
+        {Platform.OS === 'web' && <DialogHost />}
       </ThemeProvider>
+      </View>
     </GestureHandlerRootView>
   );
 }

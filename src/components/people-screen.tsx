@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Pressable, FlatList, TextInput, Alert, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Pressable, FlatList, TextInput, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
@@ -7,6 +7,7 @@ import { makeStyles, useColors } from '@/theme';
 import { friendlyError } from '@/utils/errors';
 import { sendInvite } from '@/utils/invite';
 import { parseInviteTarget } from '@/utils/invite-target';
+import { showAlert } from '@/utils/dialog';
 import { supabase } from '../../lib/supabase';
 
 type BoardOption = { id: string; name: string };
@@ -77,7 +78,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
   async function removeFromBoard(email: string, boardId: string) {
     const { data: profile } = await supabase.from('profiles').select('id').eq('email', email).maybeSingle();
     if (!profile) {
-      Alert.alert('Could not remove', `${email} wasn't found on this board.`);
+      showAlert('Could not remove', `${email} wasn't found on this board.`);
       load();
       return;
     }
@@ -86,12 +87,12 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
       .delete()
       .eq('sheet_id', boardId)
       .eq('user_id', profile.id);
-    if (error) Alert.alert('Could not remove', friendlyError(error));
+    if (error) showAlert('Could not remove', friendlyError(error));
     load();
   }
 
   function confirmRemovePerson(email: string) {
-    Alert.alert(
+    showAlert(
       `Remove ${email}?`,
       'This removes them from every board you share and takes them out of your circle.',
       [
@@ -102,7 +103,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
           onPress: async () => {
             const { error } = await supabase.rpc('remove_known_user', { p_contact_email: email });
             if (error) {
-              Alert.alert(`Could not remove ${email}`, friendlyError(error));
+              showAlert(`Could not remove ${email}`, friendlyError(error));
               return;
             }
             load();
@@ -114,12 +115,12 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
 
   async function addPerson() {
     if (newBoardIds.length === 0) {
-      Alert.alert('Missing info', 'Choose at least one board.');
+      showAlert('Missing info', 'Choose at least one board.');
       return;
     }
     const target = parseInviteTarget(newEmail);
     if (target.kind === 'invalid') {
-      Alert.alert('Could not invite', target.message);
+      showAlert('Could not invite', target.message);
       return;
     }
     let label = '';
@@ -127,7 +128,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
       const result = await sendInvite(sheetId, newEmail);
       if (!result.ok) {
         const boardName = myBoards.find((b) => b.id === sheetId)?.name ?? 'a board';
-        Alert.alert(`Could not invite to ${boardName}`, result.message);
+        showAlert(`Could not invite to ${boardName}`, result.message);
         load();
         return;
       }
@@ -137,7 +138,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
     setNewBoardIds([]);
     setAddOpen(false);
     load();
-    Alert.alert('Invite sent', `${label} will see it on their Home screen.`);
+    showAlert('Invite sent', `${label} will see it on their Home screen.`);
   }
 
   async function addExistingToBoard(email: string, boardId: string) {
@@ -148,7 +149,7 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
       invited_by: userData.user?.id,
     });
     if (error) {
-      Alert.alert('Could not share', friendlyError(error, 'invite'));
+      showAlert('Could not share', friendlyError(error, 'invite'));
       return;
     }
     setPickerFor(null);

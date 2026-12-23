@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, Modal, Platform, Pressable, Switch, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, Switch, Text, View } from 'react-native';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Brand } from '@/constants/brand';
 import { makeStyles, useColors, useSkin } from '@/theme';
 import { fromDateString, parseTime, toDateString, toTimeString } from '@/utils/due-dates';
 import { getReminderSettings } from '@/utils/reminders';
+import WebInput from '@/components/web-input';
 
 export type DueValue = { date: string | null; time: string | null };
 export type PickedDue = { date: string; time: string | null } | null;
@@ -42,14 +43,21 @@ export default function DueDatePicker({
   const [draftTime, setDraftTime] = useState<Date | null>(null);
   const [defaultTime, setDefaultTime] = useState({ hour: 9, minute: 0 });
 
-  // Android and web have no component to render; open the dialogs instead.
+  // iOS and web: a sheet; start it from the current value each time it opens.
   useEffect(() => {
-    if (!visible || Platform.OS === 'ios') return;
-    if (Platform.OS !== 'android') {
-      Alert.alert('Not available', 'Due dates can be set in the phone app.');
-      onClose();
-      return;
-    }
+    if (!visible || Platform.OS === 'android') return;
+    getReminderSettings().then((settings) => {
+      setDraft(value.date ? fromDateString(value.date) : new Date());
+      setDefaultTime(settings);
+      setDraftTime(value.time ? timeAsDate(value.time, settings) : null);
+    });
+    // Only when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible]);
+
+  // Android has no component to render; open the system dialogs instead.
+  useEffect(() => {
+    if (!visible || Platform.OS !== 'android') return;
 
     function openTime(date: string, fallback: { hour: number; minute: number }) {
       DateTimePickerAndroid.open({
@@ -92,7 +100,7 @@ export default function DueDatePicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  if (Platform.OS !== 'ios') return null;
+  if (Platform.OS === 'android') return null;
 
   return (
     <Modal
@@ -100,16 +108,30 @@ export default function DueDatePicker({
       transparent
       animationType="fade"
       onRequestClose={onClose}
-      onShow={() => {
-        setDraft(value.date ? fromDateString(value.date) : new Date());
-        getReminderSettings().then((settings) => {
-          setDefaultTime(settings);
-          setDraftTime(value.time ? timeAsDate(value.time, settings) : null);
-        });
-      }}
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
+          {Platform.OS === 'web' ? (
+            <View style={styles.webFields}>
+              <Text style={styles.timeLabel}>Due date</Text>
+              <WebInput
+                type="date"
+                label="Due date"
+                value={toDateString(draft)}
+                onChange={(v) => v && setDraft(fromDateString(v))}
+              />
+              <Text style={[styles.timeLabel, { marginTop: 8 }]}>
+                Time (optional, empty = default {toTimeString(defaultTime.hour, defaultTime.minute)})
+              </Text>
+              <WebInput
+                type="time"
+                label="Reminder time"
+                value={draftTime ? toTimeString(draftTime.getHours(), draftTime.getMinutes()) : ''}
+                onChange={(v) => setDraftTime(v ? timeAsDate(v, defaultTime) : null)}
+              />
+            </View>
+          ) : (
+          <>
           <DateTimePicker
             value={draft}
             mode="date"
@@ -141,6 +163,8 @@ export default function DueDatePicker({
               trackColor={{ true: colors.sprout }}
             />
           </View>
+          </>
+          )}
           <View style={styles.actions}>
             {value.date ? (
               <Pressable
@@ -181,7 +205,15 @@ export default function DueDatePicker({
 
 const useStyles = makeStyles((colors) => ({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 18 },
-  sheet: { backgroundColor: colors.card, borderRadius: 18, padding: 12 },
+  webFields: { gap: 6, padding: 10, maxWidth: 360, width: '100%', alignSelf: 'center' },
+  sheet: {
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 12,
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+  },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
