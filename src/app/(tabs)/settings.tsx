@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE9E2',
+    borderBottomColor: Brand.colors.line,
   },
   dot: { width: 9, height: 9, borderRadius: 5, marginRight: 12 },
   timeValue: { fontFamily: Brand.fonts.bodyBold, fontSize: 16, color: Brand.colors.sproutDark },

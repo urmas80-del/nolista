@@ -177,7 +177,7 @@ export default function DueDatePicker({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: 18 },
-  sheet: { backgroundColor: '#fff', borderRadius: 18, padding: 12 },
+  sheet: { backgroundColor: Brand.colors.card, borderRadius: 18, padding: 12 },
   timeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderTopWidth: 1,
-    borderTopColor: '#ECE9E2',
+    borderTopColor: Brand.colors.line,
   },
   timeLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
   actions: {

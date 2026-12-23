@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Brand.colors.paper, borderRadius: 18, padding: 22 },
   title: { fontFamily: Brand.fonts.display, fontSize: 20, color: Brand.colors.ink, marginBottom: 16 },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderRadius: 12,
     padding: 14,
     fontFamily: Brand.fonts.body,
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   cancelBtn: {
     flex: 1,
     borderWidth: 1.4,
-    borderColor: '#D8D5CC',
+    borderColor: Brand.colors.border,
     borderRadius: 12,
     padding: 12,
     alignItems: 'center',

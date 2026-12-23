@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
   title: { fontFamily: Brand.fonts.display, fontSize: 21, color: Brand.colors.ink },
   body: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: Brand.colors.muted, marginTop: 6, marginBottom: 16 },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderRadius: 12,
     padding: 14,
     fontFamily: Brand.fonts.body,

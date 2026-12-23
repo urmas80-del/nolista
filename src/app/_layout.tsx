@@ -41,7 +41,14 @@ function openFromNotification(response: Notifications.NotificationResponse | nul
 // The brand palette is light-only, so the app is light-only (see app.json).
 const theme = {
   ...DefaultTheme,
-  colors: { ...DefaultTheme.colors, background: Brand.colors.paper, primary: Brand.colors.sprout },
+  colors: {
+    ...DefaultTheme.colors,
+    background: Brand.colors.paper,
+    primary: Brand.colors.sprout,
+    card: Brand.colors.card,
+    border: Brand.colors.line,
+    text: Brand.colors.ink,
+  },
 };
 
 export default function RootLayout() {

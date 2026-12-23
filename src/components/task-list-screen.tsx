@@ -725,7 +725,7 @@ export default function TaskListScreen({
                 style={styles.suggestDeleteBtn}
                 hitSlop={10}
               >
-                <Ionicons name="trash-outline" size={15} color="#B9B6AC" />
+                <Ionicons name="trash-outline" size={15} color={Brand.colors.faint} />
               </Pressable>
             </View>
           ))}
@@ -861,7 +861,7 @@ function TaskRow({
         hitSlop={{ top: 8, bottom: 8, left: 10 }}
         accessibilityLabel="Drag to reorder"
       >
-        <Ionicons name="reorder-two" size={18} color="#CFCCC2" />
+        <Ionicons name="reorder-two" size={18} color={Brand.colors.faint} />
       </Pressable>
       <Pressable
         style={styles.rowMain}
@@ -903,11 +903,11 @@ function TaskRow({
           hitSlop={8}
           accessibilityLabel="Set due date"
         >
-          <Ionicons name="calendar-outline" size={17} color="#B9B6AC" />
+          <Ionicons name="calendar-outline" size={17} color={Brand.colors.faint} />
         </Pressable>
       )}
       <Pressable onPress={() => onDelete(item)} style={styles.deleteBtn} hitSlop={10}>
-        <Ionicons name="trash-outline" size={17} color="#B9B6AC" />
+        <Ionicons name="trash-outline" size={17} color={Brand.colors.faint} />
       </Pressable>
     </View>
   );
@@ -936,11 +936,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 34,
     right: 22,
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderRadius: 12,
     paddingVertical: 4,
     minWidth: 170,
-    shadowColor: '#000',
+    shadowColor: Brand.colors.shadow,
     shadowOpacity: 0.14,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -975,7 +975,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -986,7 +986,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#ECE9E2',
+    borderBottomColor: Brand.colors.line,
     // Opaque, so a dragged row hides the ones it passes over.
     backgroundColor: Brand.colors.paper,
   },
@@ -997,11 +997,11 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     borderWidth: 1.6,
-    borderColor: '#C9C6BC',
+    borderColor: Brand.colors.border,
   },
   checkboxChecked: { backgroundColor: Brand.colors.sprout, borderColor: Brand.colors.sprout },
   taskName: { fontFamily: Brand.fonts.body, fontSize: 15.5, color: Brand.colors.ink },
-  taskDone: { color: '#B9B6AC', textDecorationLine: 'line-through' },
+  taskDone: { color: Brand.colors.faint, textDecorationLine: 'line-through' },
   recurrenceTag: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   dueTag: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 8 },
   dueTagText: { fontFamily: Brand.fonts.bodyBold, fontSize: 11.5 },
@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderRadius: 14,
     paddingVertical: 5,
     paddingHorizontal: 10,
@@ -1020,10 +1020,10 @@ const styles = StyleSheet.create({
   suggestList: {
     marginHorizontal: 16,
     marginBottom: 6,
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: '#000',
+    shadowColor: Brand.colors.shadow,
     shadowOpacity: 0.08,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -1033,7 +1033,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#F0EEE7',
+    borderBottomColor: Brand.colors.lineSoft,
   },
   suggestMain: {
     flex: 1,
@@ -1059,9 +1059,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    backgroundColor: '#fff',
+    backgroundColor: Brand.colors.card,
     borderWidth: 1,
-    borderColor: '#D8D5CC',
+    borderColor: Brand.colors.border,
   },
   ruleChipActive: { backgroundColor: Brand.colors.sprout, borderColor: Brand.colors.sprout },
   ruleChipText: { fontFamily: Brand.fonts.body, fontSize: 12.5, color: Brand.colors.ink },
@@ -1078,12 +1078,12 @@ const styles = StyleSheet.create({
     gap: 10,
     padding: 16,
     borderTopWidth: 1,
-    borderTopColor: '#ECE9E2',
-    backgroundColor: '#fff',
+    borderTopColor: Brand.colors.line,
+    backgroundColor: Brand.colors.card,
   },
   addInput: {
     flex: 1,
-    backgroundColor: '#F0EEE7',
+    backgroundColor: Brand.colors.lineSoft,
     borderRadius: 12,
     paddingHorizontal: 14,
     height: 44,
