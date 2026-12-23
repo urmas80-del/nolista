@@ -1,4 +1,4 @@
-import { moveItem, removeById, sortByPosition, upsertById } from '@/utils/task-list';
+import { moveItem, newSinceLastVisit, removeById, sortByPosition, upsertById } from '@/utils/task-list';
 
 type Item = { id: string; title: string; is_done: boolean };
 
@@ -83,5 +83,30 @@ describe('ordering', () => {
       { id: 'c', position: 2048 },
       { id: 'b', position: 3072 },
     ]);
+  });
+});
+
+describe('newSinceLastVisit', () => {
+  const lastSeen = '2026-12-20T10:00:00.000Z';
+  const row = (id: string, created_by: string | null, created_at: string, is_done = false) => ({
+    id,
+    is_done,
+    created_by,
+    created_at,
+  });
+
+  it('finds open items others added after the last visit', () => {
+    const items = [
+      row('new-by-wife', 'wife', '2026-12-20T11:00:00+00:00'),
+      row('old-by-wife', 'wife', '2026-12-20T09:00:00+00:00'),
+      row('new-by-me', 'me', '2026-12-20T11:00:00+00:00'),
+      row('new-but-done', 'wife', '2026-12-20T11:00:00+00:00', true),
+      row('no-author', null, '2026-12-20T11:00:00+00:00'),
+    ];
+    expect(newSinceLastVisit(items, 'me', lastSeen)).toEqual(['new-by-wife']);
+  });
+
+  it('marks nothing on the first visit', () => {
+    expect(newSinceLastVisit([row('a', 'wife', '2026-12-20T11:00:00Z')], 'me', null)).toEqual([]);
   });
 });

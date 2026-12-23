@@ -21,6 +21,7 @@ export const Brand = {
     border: '#DCCFBC', // input and checkbox outlines
     faint: '#C2B5A2', // quiet icons, done items
     shadow: '#5C4630',
+    glow: '#F7E2B5', // new items from others, fades out
   },
   fonts: {
     display: 'Fraunces_500Medium',

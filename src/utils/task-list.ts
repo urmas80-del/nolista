@@ -63,3 +63,27 @@ export function moveItem<T extends Positioned>(
   next[to] = moved;
   return { items: next, moved, renumber: false };
 }
+
+/**
+ * Open items someone else added after `lastSeen` (ISO time of your last
+ * visit to the list). No last visit means nothing is "new".
+ */
+export function newSinceLastVisit(
+  items: readonly { id: string; is_done: boolean; created_by?: string | null; created_at?: string | null }[],
+  myId: string | null,
+  lastSeen: string | null
+): string[] {
+  if (!myId || !lastSeen) return [];
+  const since = Date.parse(lastSeen);
+  if (Number.isNaN(since)) return [];
+  return items
+    .filter(
+      (t) =>
+        !t.is_done &&
+        !!t.created_by &&
+        t.created_by !== myId &&
+        !!t.created_at &&
+        Date.parse(t.created_at) > since
+    )
+    .map((t) => t.id);
+}

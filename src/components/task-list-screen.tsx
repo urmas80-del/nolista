@@ -9,7 +9,9 @@ import {
   Alert,
   KeyboardAvoidingView,
   Share,
+  Animated,
 } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,7 +26,7 @@ import DueDatePicker, { type PickedDue } from '@/components/due-date-picker';
 import { dueLabel, dueStatus, timeLabel, type DueStatus } from '@/utils/due-dates';
 import { onDueDateSet, requestReminderSync } from '@/utils/reminders';
 import { friendlyError } from '@/utils/errors';
-import { moveItem, removeById, sortByPosition, upsertById } from '@/utils/task-list';
+import { moveItem, newSinceLastVisit, removeById, sortByPosition, upsertById } from '@/utils/task-list';
 import { listAsText } from '@/utils/list-text';
 import { sharedWithLabel } from '@/utils/names';
 import { supabase } from '../../lib/supabase';
@@ -37,9 +39,15 @@ type Task = {
   due_time: string | null;
   recurrence_rule: string | null;
   position: number;
+  created_by: string | null;
+  created_at: string | null;
 };
 
-const TASK_COLUMNS = 'id, title, is_done, due_date, due_time, recurrence_rule, position';
+const TASK_COLUMNS =
+  'id, title, is_done, due_date, due_time, recurrence_rule, position, created_by, created_at';
+
+// How long a new item glows when you open the list.
+const GLOW_MS = 3000;
 
 type Suggestion = {
   id: string;
@@ -67,6 +75,8 @@ function toTask(row: Record<string, any>): Task {
     due_time: row.due_time ?? null,
     recurrence_rule: row.recurrence_rule ?? null,
     position: row.position ?? 0,
+    created_by: row.created_by ?? null,
+    created_at: row.created_at ?? null,
   };
 }
 
@@ -115,10 +125,45 @@ export default function TaskListScreen({
   // Other Market/Together boards you have, for the merge options in the menu.
   const [sameType, setSameType] = useState<SameTypeBoard[]>([]);
   const insets = useSafeAreaInsets();
+  // Items someone else added since your last visit (or live while you look)
+  // glow briefly. Last visit per board is kept on this phone.
+  const [glowIds, setGlowIds] = useState<Set<string>>(() => new Set());
+  const [lastSeen, setLastSeen] = useState<{ value: string | null } | null>(null);
+  const glowChecked = useRef(false);
+  const myIdRef = useRef<string | null>(null);
+
+  function glow(ids: string[]) {
+    if (ids.length === 0) return;
+    setGlowIds((current) => new Set([...current, ...ids]));
+    setTimeout(() => {
+      setGlowIds((current) => {
+        const next = new Set(current);
+        ids.forEach((id) => next.delete(id));
+        return next;
+      });
+    }, GLOW_MS + 500);
+  }
+
+  // Once the first load, your id and the last visit are all known.
+  useEffect(() => {
+    if (glowChecked.current || loading || !myId || !lastSeen) return;
+    glowChecked.current = true;
+    glow(newSinceLastVisit(tasks, myId, lastSeen.value));
+  }, [loading, myId, lastSeen, tasks]);
 
   useEffect(() => {
+    const seenKey = `nolista.lastSeen.${board.id}`;
+    glowChecked.current = false;
+    AsyncStorage.getItem(seenKey)
+      .then((value) => setLastSeen({ value }))
+      .catch(() => setLastSeen({ value: null }))
+      .finally(() => AsyncStorage.setItem(seenKey, new Date().toISOString()).catch(() => {}));
+
     loadTasks();
-    supabase.auth.getUser().then(({ data }) => setMyId(data.user?.id ?? null));
+    supabase.auth.getUser().then(({ data }) => {
+      myIdRef.current = data.user?.id ?? null;
+      setMyId(data.user?.id ?? null);
+    });
 
     // Live updates: changes made by anyone sharing this board.
     // Our own changes come back here too; upsertTask/removeTask are idempotent.
@@ -127,7 +172,11 @@ export default function TaskListScreen({
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'tasks', filter: `sheet_id=eq.${board.id}` },
-        (payload) => upsertTask(toTask(payload.new))
+        (payload) => {
+          const row = toTask(payload.new);
+          upsertTask(row);
+          if (row.created_by && myIdRef.current && row.created_by !== myIdRef.current) glow([row.id]);
+        }
       )
       .on(
         'postgres_changes',
@@ -152,6 +201,8 @@ export default function TaskListScreen({
 
     return () => {
       supabase.removeChannel(channel);
+      // Leaving counts as having seen everything up to now.
+      AsyncStorage.setItem(seenKey, new Date().toISOString()).catch(() => {});
     };
   }, [board.id]);
 
@@ -704,6 +755,7 @@ export default function TaskListScreen({
           renderItem={({ item }) => (
             <TaskRow
               item={item}
+              glow={glowIds.has(item.id)}
               onToggle={toggleTask}
               onPickDate={setDateTarget}
               onDelete={confirmDelete}
@@ -841,11 +893,13 @@ export default function TaskListScreen({
  */
 function TaskRow({
   item,
+  glow,
   onToggle,
   onPickDate,
   onDelete,
 }: {
   item: Task;
+  glow: boolean;
   onToggle: (task: Task) => void;
   onPickDate: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -853,8 +907,20 @@ function TaskRow({
   const drag = useReorderableDrag();
   const color = item.due_date ? dueColor({ ...item, due_date: item.due_date }) : undefined;
 
+  // New-item glow: show, hold, then fade out.
+  const [glowOpacity] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!glow) return;
+    glowOpacity.setValue(1);
+    Animated.sequence([
+      Animated.delay(GLOW_MS * 0.4),
+      Animated.timing(glowOpacity, { toValue: 0, duration: GLOW_MS * 0.6, useNativeDriver: true }),
+    ]).start();
+  }, [glow, glowOpacity]);
+
   return (
     <View style={styles.row}>
+      <Animated.View pointerEvents="none" style={[styles.glow, { opacity: glowOpacity }]} />
       <Pressable
         onPressIn={drag}
         style={styles.dragHandle}
@@ -990,6 +1056,7 @@ const styles = StyleSheet.create({
     // Opaque, so a dragged row hides the ones it passes over.
     backgroundColor: Brand.colors.paper,
   },
+  glow: { ...StyleSheet.absoluteFill, backgroundColor: Brand.colors.glow },
   dragHandle: { paddingRight: 8, paddingVertical: 4, marginLeft: -6 },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 },
   checkbox: {
