@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { View, Text, FlatList, Pressable, StyleSheet, ActivityIndicator, Alert, AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
@@ -40,6 +40,7 @@ export default function Home() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   const [nameOpen, setNameOpen] = useState(false);
+  const [invitesOpen, setInvitesOpen] = useState(true);
 
   // Runs on first show and every time you come back to Home (e.g. from a
   // board), so counts and names stay current.
@@ -50,6 +51,47 @@ export default function Home() {
       loadProfile();
     }, [])
   );
+
+  // New invites show up live, and everything refreshes when the app comes
+  // back to the front (e.g. after someone sent an invite while it was closed).
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    supabase.auth.getUser().then(({ data }) => {
+      const myEmail = data.user?.email?.toLowerCase();
+      if (!myEmail || cancelled) return;
+      channel = supabase
+        .channel(`invites:${data.user!.id}`)
+        .on(
+          'postgres_changes',
+          { event: 'INSERT', schema: 'public', table: 'board_invites', filter: `invited_email=eq.${myEmail}` },
+          () => {
+            setInvitesOpen(true);
+            loadInvites();
+          }
+        )
+        // Filters don't apply to DELETE events; removing an unknown id is a no-op.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'board_invites' }, (payload) => {
+          const id = (payload.old as { id?: string }).id;
+          if (id) setPendingInvites((current) => current.filter((i) => i.id !== id));
+        })
+        .subscribe();
+    });
+
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        loadInvites();
+        loadBoards();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      appState.remove();
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, []);
 
   async function loadProfile() {
     const { data: userData } = await supabase.auth.getUser();
@@ -205,10 +247,31 @@ export default function Home() {
   <Pressable onPress={() => router.push('/people')} hitSlop={10} style={{ marginLeft: 15 }}>
     <Ionicons name="people-circle-outline" size={40} color={Brand.colors.sprout} />
   </Pressable>
+  <View style={{ flex: 1 }} />
+  <Pressable
+    onPress={() =>
+      pendingInvites.length === 0
+        ? Alert.alert('No invites', 'When someone invites you to a board, it shows up here.')
+        : setInvitesOpen((open) => !open)
+    }
+    hitSlop={10}
+    accessibilityLabel={`${pendingInvites.length} pending invites`}
+  >
+    <Ionicons
+      name={pendingInvites.length > 0 ? 'notifications' : 'notifications-outline'}
+      size={26}
+      color={pendingInvites.length > 0 ? Brand.colors.marigoldDark : Brand.colors.muted}
+    />
+    {pendingInvites.length > 0 && (
+      <View style={styles.badge}>
+        <Text style={styles.badgeText}>{pendingInvites.length}</Text>
+      </View>
+    )}
+  </Pressable>
 </View>
 <Text style={styles.subtitle}>family, made simple</Text>
 
-      {pendingInvites.map((invite) => (
+      {invitesOpen && pendingInvites.map((invite) => (
         <View key={invite.id} style={styles.inviteBanner}>
           <Text style={styles.inviteText}>
             {invite.profiles ? personName(invite.profiles) : 'Someone'} invited you to {invite.task_sheets?.name ?? 'a board'}
@@ -298,6 +361,19 @@ const styles = StyleSheet.create({
   cardShared: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginTop: 2 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   chipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 12 },
+  badge: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: Brand.colors.danger,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  badgeText: { fontFamily: Brand.fonts.bodyBold, fontSize: 11, color: '#fff' },
   inviteBanner: { backgroundColor: Brand.colors.marigoldTint, borderRadius: 14, padding: 14, marginBottom: 16 },
   inviteText: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: Brand.colors.marigoldDark, marginBottom: 10 },
   inviteActions: { flexDirection: 'row', gap: 8 },

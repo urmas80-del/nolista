@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
 import { friendlyError } from '@/utils/errors';
+import { sendInvite } from '@/utils/invite';
+import { parseInviteTarget } from '@/utils/invite-target';
 import { supabase } from '../../lib/supabase';
 
 type BoardOption = { id: string; name: string };
@@ -108,33 +110,31 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
   }
 
   async function addPerson() {
-    const email = newEmail.trim().toLowerCase();
-    if (!email || newBoardIds.length === 0) {
-      Alert.alert('Missing info', 'Enter an email and choose at least one board.');
+    if (newBoardIds.length === 0) {
+      Alert.alert('Missing info', 'Choose at least one board.');
       return;
     }
-    const { data: userData } = await supabase.auth.getUser();
-    if (email === userData.user?.email?.toLowerCase()) {
-      Alert.alert('Could not invite', "That's your own email.");
+    const target = parseInviteTarget(newEmail);
+    if (target.kind === 'invalid') {
+      Alert.alert('Could not invite', target.message);
       return;
     }
+    let label = '';
     for (const sheetId of newBoardIds) {
-      const { error } = await supabase.from('board_invites').insert({
-        sheet_id: sheetId,
-        invited_email: email,
-        invited_by: userData.user?.id,
-      });
-      if (error) {
+      const result = await sendInvite(sheetId, newEmail);
+      if (!result.ok) {
         const boardName = myBoards.find((b) => b.id === sheetId)?.name ?? 'a board';
-        Alert.alert(`Could not invite to ${boardName}`, friendlyError(error, 'invite'));
+        Alert.alert(`Could not invite to ${boardName}`, result.message);
         load();
         return;
       }
+      label = result.label;
     }
     setNewEmail('');
     setNewBoardIds([]);
     setAddOpen(false);
     load();
+    Alert.alert('Invite sent', `${label} will see it on their Home screen.`);
   }
 
   async function addExistingToBoard(email: string, boardId: string) {
@@ -222,9 +222,9 @@ export default function PeopleScreen({ onBack }: { onBack: () => void }) {
             <View style={styles.addBox}>
               <TextInput
                 style={styles.input}
-                placeholder="name@email.com"
+                placeholder="Invite code (e.g. KTRM47) or email"
                 autoCapitalize="none"
-                keyboardType="email-address"
+                autoCorrect={false}
                 value={newEmail}
                 onChangeText={setNewEmail}
               />

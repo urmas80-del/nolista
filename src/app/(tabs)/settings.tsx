@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import { Brand } from '@/constants/brand';
 import { BOARD_ACCENTS, sortBoards } from '@/constants/boards';
 import { friendlyError } from '@/utils/errors';
@@ -47,6 +48,8 @@ export default function Settings() {
   const [deleting, setDeleting] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [myName, setMyName] = useState<string | null>(null);
+  const [myCode, setMyCode] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [nameOpen, setNameOpen] = useState(false);
   const [reminders, setReminders] = useState<ReminderSettings | null>(null);
 
@@ -78,10 +81,11 @@ export default function Settings() {
     if (userData.user) {
       const { data: profile } = await supabase
         .from('profiles')
-        .select('display_name')
+        .select('display_name, handle')
         .eq('id', userData.user.id)
         .maybeSingle();
       setMyName(profile?.display_name ?? null);
+      setMyCode(profile?.handle ?? null);
     }
 
     const { data, error } = await supabase
@@ -95,6 +99,13 @@ export default function Settings() {
     }
 
     setBoards(data ?? []);
+  }
+
+  async function copyCode() {
+    if (!myCode) return;
+    await Clipboard.setStringAsync(myCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   async function clearHistory(board: Board) {
@@ -194,6 +205,23 @@ export default function Settings() {
       {!pickerOpen ? (
         <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 40 }}>
           <Text style={styles.sectionLabel}>Sharing & collaborators</Text>
+          {myCode && (
+            <Pressable style={styles.row} onPress={copyCode}>
+              <Ionicons name="person-add-outline" size={16} color={Brand.colors.ink} style={{ marginRight: 12 }} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowLabel}>Your invite code</Text>
+                <Text style={styles.rowMeta}>Give it to family so they can invite you</Text>
+              </View>
+              <Text style={styles.code}>{myCode}</Text>
+              <Ionicons
+                name={copied ? 'checkmark' : 'copy-outline'}
+                size={16}
+                color={copied ? Brand.colors.sprout : Brand.colors.muted}
+                style={{ marginLeft: 8 }}
+              />
+            </Pressable>
+          )}
+          {copied && <Text style={styles.copiedText}>Copied</Text>}
           {sortBoards(boards, myId).map((board) => {
             const accent = BOARD_ACCENTS[board.type] ?? BOARD_ACCENTS.custom;
             const isOwnedByMe = board.owner_id === myId;
@@ -334,6 +362,8 @@ const styles = StyleSheet.create({
   timeChipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 13, color: Brand.colors.ink },
   timeChipTextActive: { color: '#fff' },
   rowLabel: { flex: 1, fontFamily: Brand.fonts.body, fontSize: 15, color: Brand.colors.ink },
+  code: { fontFamily: Brand.fonts.bodyBold, fontSize: 17, letterSpacing: 2, color: Brand.colors.sproutDark },
+  copiedText: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.sprout, marginTop: 4 },
   rowMeta: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted },
   backText: { fontFamily: Brand.fonts.bodyBold, color: Brand.colors.sprout, fontSize: 15 },
 });

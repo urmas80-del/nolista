@@ -3,6 +3,7 @@ import { Modal, View, Text, TextInput, Pressable, StyleSheet, FlatList } from 'r
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
 import { friendlyError } from '@/utils/errors';
+import { sendInvite } from '@/utils/invite';
 import { supabase } from '../../lib/supabase';
 
 type Collaborator = { user_id: string; email: string; name: string | null };
@@ -25,6 +26,8 @@ export default function ShareModal({
   const [invites, setInvites] = useState<Invite[]>([]);
   const [knownContacts, setKnownContacts] = useState<KnownContact[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [sentMsg, setSentMsg] = useState('');
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     if (visible) load();
@@ -32,6 +35,7 @@ export default function ShareModal({
 
   async function load() {
     setErrorMsg('');
+    setSentMsg('');
     const { data: userData } = await supabase.auth.getUser();
 
     const { data: collabData } = await supabase
@@ -63,34 +67,26 @@ export default function ShareModal({
     setKnownContacts(known ?? []);
   }
 
-  async function sendInviteTo(targetEmail: string) {
-    const trimmed = targetEmail.trim().toLowerCase();
-    if (!trimmed) return;
+  async function sendInviteTo(target: string) {
+    if (sending) return;
     setErrorMsg('');
-
-    const { data: user } = await supabase.auth.getUser();
-    if (trimmed === user.user?.email?.toLowerCase()) {
-      setErrorMsg("That's your own email. You already have access to this board.");
-      return;
-    }
-    if (alreadyEmails.has(trimmed)) {
+    setSentMsg('');
+    if (alreadyEmails.has(target.trim().toLowerCase())) {
       setErrorMsg('That person already has access or a pending invite.');
       return;
     }
 
-    const { error } = await supabase.from('board_invites').insert({
-      sheet_id: boardId,
-      invited_email: trimmed,
-      invited_by: user.user?.id,
-    });
-
-    if (error) {
-      setErrorMsg(friendlyError(error, 'invite'));
+    setSending(true);
+    const result = await sendInvite(boardId, target);
+    setSending(false);
+    if (!result.ok) {
+      setErrorMsg(result.message);
       return;
     }
 
     setEmail('');
-    load();
+    await load();
+    setSentMsg(`Invite sent to ${result.label}. They'll see it on their Home screen.`);
   }
 
   async function revokeInvite(inviteId: string) {
@@ -156,9 +152,9 @@ export default function ShareModal({
         <Text style={styles.sectionLabel}>Invite someone</Text>
         <TextInput
           style={styles.input}
-          placeholder="Search your circle or type an email"
+          placeholder="Invite code (e.g. KTRM47) or email"
           autoCapitalize="none"
-          keyboardType="email-address"
+          autoCorrect={false}
           value={email}
           onChangeText={setEmail}
         />
@@ -174,10 +170,13 @@ export default function ShareModal({
           </View>
         )}
 
-        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+        <Text style={styles.hint}>Find someone&apos;s invite code in their Settings.</Text>
 
-        <Pressable style={styles.sendBtn} onPress={() => sendInviteTo(email)}>
-          <Text style={styles.sendBtnText}>Invite</Text>
+        {errorMsg ? <Text style={styles.error}>{errorMsg}</Text> : null}
+        {sentMsg ? <Text style={styles.sent}>{sentMsg}</Text> : null}
+
+        <Pressable style={[styles.sendBtn, sending && { opacity: 0.6 }]} onPress={() => sendInviteTo(email)} disabled={sending}>
+          <Text style={styles.sendBtnText}>{sending ? 'Sending…' : 'Invite'}</Text>
         </Pressable>
       </View>
     </Modal>
@@ -213,6 +212,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#F0EEE7',
   },
   suggestText: { fontFamily: Brand.fonts.body, fontSize: 14, color: Brand.colors.ink },
+  hint: { fontFamily: Brand.fonts.body, fontSize: 12, color: Brand.colors.muted, marginBottom: 10 },
+  sent: { color: Brand.colors.sproutDark, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
   error: { color: Brand.colors.danger, fontFamily: Brand.fonts.body, fontSize: 13, marginBottom: 8 },
   sendBtn: { backgroundColor: Brand.colors.sprout, borderRadius: 12, padding: 14, alignItems: 'center' },
   sendBtnText: { fontFamily: Brand.fonts.bodyBold, color: '#fff', fontSize: 15 },
