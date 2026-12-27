@@ -12,6 +12,12 @@ import NameModal from '@/components/name-modal';
 import MemberFaces from '@/components/member-faces';
 import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import BellPanel from '@/components/bell-panel';
+import { groupActivity, unreadActivity, type ActivityGroup, type ActivityItem } from '@/utils/activity';
+
+// When the bell was last opened on this device (see utils/activity).
+const BELL_SEEN_KEY = 'nolista.bellSeen';
 
 // "Not now" on the name prompt lasts until the app is closed.
 let namePromptDismissed = false;
@@ -45,7 +51,8 @@ export default function Home() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [myId, setMyId] = useState<string | null>(null);
   const [nameOpen, setNameOpen] = useState(false);
-  const [invitesOpen, setInvitesOpen] = useState(true);
+  const [activity, setActivity] = useState<ActivityGroup[]>([]);
+  const [bellOpen, setBellOpen] = useState(false);
 
   // Runs on first show and every time you come back to Home (e.g. from a
   // board), so counts and names stay current.
@@ -54,6 +61,7 @@ export default function Home() {
       loadBoards();
       loadInvites();
       loadProfile();
+      loadActivity(); // coming back from a board clears its entries
     }, [])
   );
 
@@ -65,6 +73,7 @@ export default function Home() {
     loadBoards();
     loadInvites();
     loadProfile();
+    loadActivity();
 
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let cancelled = false;
@@ -77,11 +86,13 @@ export default function Home() {
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'board_invites', filter: `invited_email=eq.${myEmail}` },
-          () => {
-            setInvitesOpen(true);
-            loadInvites();
-          }
+          () => loadInvites()
         )
+        // New items on any board you can see (RLS filters); count others' only.
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, (payload) => {
+          const by = (payload.new as { created_by?: string | null }).created_by;
+          if (by && by !== data.user!.id) loadActivity();
+        })
         // Filters don't apply to DELETE events; removing an unknown id is a no-op.
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'board_invites' }, (payload) => {
           const id = (payload.old as { id?: string }).id;
@@ -94,6 +105,7 @@ export default function Home() {
       if (state === 'active') {
         loadInvites();
         loadBoards();
+        loadActivity();
       }
     });
 
@@ -103,6 +115,65 @@ export default function Home() {
       if (channel) supabase.removeChannel(channel);
     };
   }, []);
+
+  // Unread bell entries: items others added to shared boards after you last
+  // opened the bell or that board.
+  async function loadActivity() {
+    const { data: userData } = await supabase.auth.getUser();
+    const me = userData.user?.id;
+    if (!me) return;
+
+    let bellSeen = await AsyncStorage.getItem(BELL_SEEN_KEY);
+    if (!bellSeen) {
+      // First time on this device: start from now, not with old history.
+      bellSeen = new Date().toISOString();
+      await AsyncStorage.setItem(BELL_SEEN_KEY, bellSeen);
+    }
+
+    const { data: sheets } = await supabase.from('board_summaries').select('id, name, member_names');
+    const shared = (sheets ?? []).filter((b) => (b.member_names?.length ?? 0) > 0);
+    if (shared.length === 0) {
+      setActivity([]);
+      return;
+    }
+
+    const seenPairs = await AsyncStorage.multiGet(shared.map((b) => `nolista.lastSeen.${b.id}`));
+    const boardSeen = Object.fromEntries(shared.map((b, i) => [b.id, seenPairs[i]?.[1] ?? null]));
+
+    const { data: rows, error } = await supabase
+      .from('tasks')
+      .select('id, title, sheet_id, created_by, created_at')
+      .in('sheet_id', shared.map((b) => b.id))
+      .neq('created_by', me)
+      .eq('is_done', false)
+      .gt('created_at', bellSeen)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      console.log('loadActivity error:', error.message);
+      return;
+    }
+
+    const unread = unreadActivity((rows ?? []) as ActivityItem[], { myId: me, bellSeen, boardSeen });
+    const authorIds = [...new Set(unread.map((r) => r.created_by).filter((id): id is string => !!id))];
+    const { data: people } = authorIds.length
+      ? await supabase.from('profiles').select('id, display_name, email').in('id', authorIds)
+      : { data: [] as { id: string; display_name: string | null; email: string | null }[] };
+    const names = Object.fromEntries((people ?? []).map((p) => [p.id, personName(p)]));
+    const boardNames = Object.fromEntries(shared.map((b) => [b.id, b.name]));
+    setActivity(groupActivity(unread, names, boardNames));
+  }
+
+  function openBell() {
+    setBellOpen(true);
+    // Opening the bell reads everything; the list empties when it closes.
+    AsyncStorage.setItem(BELL_SEEN_KEY, new Date().toISOString()).catch(() => {});
+  }
+
+  function closeBell() {
+    setBellOpen(false);
+    setActivity([]);
+  }
 
   async function loadProfile() {
     const { data: userData } = await supabase.auth.getUser();
@@ -251,38 +322,54 @@ export default function Home() {
     );
   }
 
+  const unreadCount = pendingInvites.length + activity.reduce((n, g) => n + g.titles.length, 0);
+
   return (
     <View style={styles.container}>
+      <BellPanel
+        visible={bellOpen}
+        invites={pendingInvites.map((i) => ({
+          id: i.id,
+          from: i.profiles ? personName(i.profiles) : 'Someone',
+          boardName: i.task_sheets?.name ?? 'a board',
+        }))}
+        activity={activity}
+        onAccept={(id) => {
+          const invite = pendingInvites.find((i) => i.id === id);
+          if (invite) acceptInvite(invite);
+        }}
+        onDecline={(id) => {
+          const invite = pendingInvites.find((i) => i.id === id);
+          if (invite) respondToInvite(invite, false);
+        }}
+        onOpenBoard={(id) => {
+          closeBell();
+          router.push({ pathname: '/board/[id]', params: { id } });
+        }}
+        onClose={closeBell}
+      />
       <View style={styles.titleRow}>
   <Text style={styles.title}>Nolista</Text>
   <Pressable onPress={() => router.push('/people')} hitSlop={10} style={{ marginLeft: 15 }}>
     <Ionicons name="people-circle-outline" size={40} color={colors.sprout} />
   </Pressable>
   <View style={{ flex: 1 }} />
-  <Pressable
-    onPress={() =>
-      pendingInvites.length === 0
-        ? showAlert('No invites', 'When someone invites you to a board, it shows up here.')
-        : setInvitesOpen((open) => !open)
-    }
-    hitSlop={10}
-    accessibilityLabel={`${pendingInvites.length} pending invites`}
-  >
+  <Pressable onPress={openBell} hitSlop={10} accessibilityLabel={`${unreadCount} notifications`}>
     <Ionicons
-      name={pendingInvites.length > 0 ? 'notifications' : 'notifications-outline'}
+      name={unreadCount > 0 ? 'notifications' : 'notifications-outline'}
       size={26}
-      color={pendingInvites.length > 0 ? colors.marigoldDark : colors.muted}
+      color={unreadCount > 0 ? colors.marigoldDark : colors.muted}
     />
-    {pendingInvites.length > 0 && (
+    {unreadCount > 0 && (
       <View style={styles.badge}>
-        <Text style={styles.badgeText}>{pendingInvites.length}</Text>
+        <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
       </View>
     )}
   </Pressable>
 </View>
 <Text style={styles.subtitle}>family, made simple</Text>
 
-      {invitesOpen && pendingInvites.map((invite) => (
+      {pendingInvites.map((invite) => (
         <View key={invite.id} style={styles.inviteBanner}>
           <Text style={styles.inviteText}>
             {invite.profiles ? personName(invite.profiles) : 'Someone'} invited you to {invite.task_sheets?.name ?? 'a board'}
