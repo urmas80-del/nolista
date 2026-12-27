@@ -25,6 +25,7 @@ import { makeStyles, useColors } from '@/theme';
 import type { Palette } from '@/constants/brand';
 import { BOARD_ICONS, boardAccent } from '@/constants/boards';
 import ShareModal from '@/components/share-modal';
+import MemberFaces from '@/components/member-faces';
 import DueDatePicker, { type PickedDue } from '@/components/due-date-picker';
 import { dueLabel, dueStatus, timeLabel, type DueStatus } from '@/utils/due-dates';
 import { onDueDateSet, requestReminderSync } from '@/utils/reminders';
@@ -110,9 +111,11 @@ export default function TaskListScreen({
   onBack,
   onRenamed,
   onGone,
+  openShare = false,
 }: {
   board: Board;
   isPremium: boolean;
+  openShare?: boolean;
   onBack: () => void;
   onRenamed: (newName: string) => void;
   onGone: () => void;
@@ -123,7 +126,7 @@ export default function TaskListScreen({
   const [loading, setLoading] = useState(true);
   const [newTitle, setNewTitle] = useState('');
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [shareOpen, setShareOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(() => openShare && board.type !== 'focus');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [recurrenceRule, setRecurrenceRule] = useState<'daily' | 'weekly' | 'monthly' | null>(null);
@@ -739,9 +742,12 @@ export default function TaskListScreen({
               )}
             </View>
             {sharedLabel && (
-              <Text style={styles.shared} numberOfLines={1}>
-                {sharedLabel}
-              </Text>
+              <View style={styles.sharedRow}>
+                <MemberFaces names={board.member_names ?? []} ring={colors.paper} size={22} />
+                <Text style={[styles.shared, { marginTop: 0, flex: 1 }]} numberOfLines={1}>
+                  {sharedLabel}
+                </Text>
+              </View>
             )}
             <Text style={styles.count}>{doneCount} of {tasks.length} done</Text>
           </View>
@@ -753,10 +759,11 @@ export default function TaskListScreen({
               <Pressable
                 onPress={() => setShareOpen(true)}
                 hitSlop={8}
-                style={styles.headerAction}
+                style={styles.invitePill}
                 accessibilityLabel="Invite people"
               >
-                <Ionicons name="person-add-outline" size={20} color={colors.sprout} />
+                <Ionicons name="person-add" size={15} color={colors.onAccent} />
+                <Text style={styles.invitePillText}>Invite</Text>
               </Pressable>
             )}
             <Pressable
@@ -1050,6 +1057,17 @@ const useStyles = makeStyles((colors) => ({
   dropdownItem: { paddingVertical: 11, paddingHorizontal: 16 },
   dropdownItemText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
   dropdownItemDanger: { color: colors.danger },
+  sharedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  invitePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.sprout,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  invitePillText: { fontFamily: Brand.fonts.bodyBold, fontSize: 13, color: colors.onAccent },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   headerIcon: {
     width: 48,

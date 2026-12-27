@@ -9,6 +9,7 @@ import { friendlyError } from '@/utils/errors';
 import { supabase } from '../../../lib/supabase';
 import CreateBoardModal from '@/components/create-board-modal';
 import NameModal from '@/components/name-modal';
+import MemberFaces from '@/components/member-faces';
 import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
 
@@ -314,11 +315,27 @@ export default function Home() {
               </View>
               <View style={styles.cardText}>
                 <Text style={styles.cardName}>{item.name}</Text>
-                {sharedWithLabel(item.memberNames) && (
-                  <Text style={styles.cardShared} numberOfLines={1}>
-                    {sharedWithLabel(item.memberNames)}
-                  </Text>
-                )}
+                {item.memberNames.length > 0 ? (
+                  <View style={styles.sharedRow}>
+                    <MemberFaces names={item.memberNames} ring={colors.paper} size={22} />
+                    <Text style={[styles.cardShared, { marginTop: 0, flex: 1 }]} numberOfLines={1}>
+                      {sharedWithLabel(item.memberNames)}
+                    </Text>
+                  </View>
+                ) : item.owner_id === myId && item.type !== 'focus' ? (
+                  // Only you use it: invite rather than show nothing.
+                  <Pressable
+                    style={styles.shareChip}
+                    hitSlop={6}
+                    onPress={() =>
+                      router.push({ pathname: '/board/[id]', params: { id: item.id, share: '1' } })
+                    }
+                    accessibilityLabel={`Share ${item.name}`}
+                  >
+                    <Ionicons name="person-add-outline" size={13} color={colors.sprout} />
+                    <Text style={styles.shareChipText}>Share</Text>
+                  </Pressable>
+                ) : null}
               </View>
               <View style={[styles.chip, { backgroundColor: accent.bg }]}>
                 <Text style={[styles.chipText, { color: accent.text }]}>
@@ -368,6 +385,20 @@ const useStyles = makeStyles((colors) => ({
   iconCircle: { width: 44, height: 44, borderRadius: 22, justifyContent: 'center', alignItems: 'center', marginRight: 14 },
   cardText: { flex: 1 },
   cardName: { fontFamily: Brand.fonts.display, fontSize: 18, color: colors.ink },
+  sharedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  shareChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.sprout,
+  },
+  shareChipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 12, color: colors.sprout },
   cardShared: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted, marginTop: 2 },
   chip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
   chipText: { fontFamily: Brand.fonts.bodyBold, fontSize: 12 },

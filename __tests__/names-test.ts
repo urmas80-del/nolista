@@ -1,4 +1,4 @@
-import { cleanName, personName, sharedWithLabel } from '@/utils/names';
+import { cleanName, personName, sharedWithLabel, initials, personTone } from '@/utils/names';
 
 describe('personName', () => {
   it('prefers the display name', () => {
@@ -33,5 +33,21 @@ describe('cleanName', () => {
   it('rejects empty and too-long names', () => {
     expect(cleanName('   ')).toBeNull();
     expect(cleanName('x'.repeat(41))).toBeNull();
+  });
+});
+
+describe('initials', () => {
+  it('uses first and last word', () => {
+    expect(initials('Juliet Cohen')).toBe('JC');
+    expect(initials('  itay  ')).toBe('I');
+    expect(initials('Anna Maria Levi')).toBe('AL');
+    expect(initials('')).toBe('?');
+  });
+});
+
+describe('personTone', () => {
+  it('is stable and ignores case and spaces', () => {
+    expect(personTone('Dana')).toBe(personTone(' dana '));
+    expect([0, 1, 2]).toContain(personTone('Itay'));
   });
 });

@@ -18,7 +18,8 @@ type Board = {
 export default function BoardRoute() {
   const colors = useColors();
   const styles = useStyles();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // share=1: opened from a board's "Share" chip, so start in the invite screen.
+  const { id, share } = useLocalSearchParams<{ id: string; share?: string }>();
   const [board, setBoard] = useState<Board | null>(null);
   const [isPremium, setIsPremium] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
@@ -95,6 +96,7 @@ export default function BoardRoute() {
     <TaskListScreen
       board={board}
       isPremium={isPremium}
+      openShare={share === '1'}
       onBack={goBack}
       onRenamed={(newName) => setBoard((prev) => (prev ? { ...prev, name: newName } : prev))}
       // Merging or leaving removes this board from your list.
