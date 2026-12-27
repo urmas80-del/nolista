@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, Pressable, ActivityIndicator, AppState, Platform, Share } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
+import { View, Text, FlatList, Pressable, ActivityIndicator, AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
@@ -15,8 +14,7 @@ import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BellPanel from '@/components/bell-panel';
-import { inviteMessage } from '@/utils/invite-message';
-import { ANDROID_TEST_URL, WEB_URL } from '@/constants/links';
+import { copyInviteCode, sendInviteMessage } from '@/utils/share-invite';
 import { groupActivity, unreadActivity, type ActivityGroup, type ActivityItem } from '@/utils/activity';
 
 // When the bell was last opened on this device (see utils/activity).
@@ -191,27 +189,6 @@ export default function Home() {
   function dismissInviteCard() {
     setInviteCardDismissed(true);
     AsyncStorage.setItem(INVITE_CARD_KEY, '1').catch(() => {});
-  }
-
-  async function copyCode() {
-    if (!myCode) return;
-    await Clipboard.setStringAsync(myCode);
-    showAlert('Copied', `Your code ${myCode} is on the clipboard.`);
-  }
-
-  async function sendInviteMessage() {
-    if (!myCode) return;
-    const message = inviteMessage(myCode, { web: WEB_URL, android: ANDROID_TEST_URL });
-    if (Platform.OS === 'web') {
-      await Clipboard.setStringAsync(message);
-      showAlert('Message copied', 'Paste it into WhatsApp, SMS or email.');
-      return;
-    }
-    try {
-      await Share.share({ message });
-    } catch {
-      // Closing the share sheet isn't an error worth showing.
-    }
   }
 
   async function loadProfile() {
@@ -394,9 +371,6 @@ export default function Home() {
       />
       <View style={styles.titleRow}>
   <Text style={styles.title}>Nolista</Text>
-  <Pressable onPress={() => router.push('/people')} hitSlop={10} style={{ marginLeft: 15 }}>
-    <Ionicons name="people-circle-outline" size={40} color={colors.sprout} />
-  </Pressable>
   <View style={{ flex: 1 }} />
   <Pressable onPress={openBell} hitSlop={10} accessibilityLabel={`${unreadCount} notifications`}>
     <Ionicons
@@ -448,12 +422,12 @@ export default function Home() {
                 for theirs and share from any board.
               </Text>
               <View style={styles.togetherActions}>
-                <Pressable style={styles.codePill} onPress={copyCode} accessibilityLabel="Copy your code">
+                <Pressable style={styles.codePill} onPress={() => myCode && copyInviteCode(myCode)} accessibilityLabel="Copy your code">
                   <Text style={styles.codeLabel}>Your code</Text>
                   <Text style={styles.codeValue}>{myCode}</Text>
                   <Ionicons name="copy-outline" size={15} color={colors.sproutDark} />
                 </Pressable>
-                <Pressable style={styles.sendBtn} onPress={sendInviteMessage}>
+                <Pressable style={styles.sendBtn} onPress={() => myCode && sendInviteMessage(myCode)}>
                   <Ionicons name="paper-plane-outline" size={15} color={colors.onAccent} />
                   <Text style={styles.sendText}>Send</Text>
                 </Pressable>
