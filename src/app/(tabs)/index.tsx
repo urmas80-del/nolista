@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, FlatList, Pressable, ActivityIndicator, AppState } from 'react-native';
+import { View, Text, FlatList, Pressable, ActivityIndicator, AppState, Platform, Share } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Brand } from '@/constants/brand';
@@ -14,10 +15,13 @@ import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BellPanel from '@/components/bell-panel';
+import { inviteMessage } from '@/utils/invite-message';
+import { ANDROID_TEST_URL, WEB_URL } from '@/constants/links';
 import { groupActivity, unreadActivity, type ActivityGroup, type ActivityItem } from '@/utils/activity';
 
 // When the bell was last opened on this device (see utils/activity).
 const BELL_SEEN_KEY = 'nolista.bellSeen';
+const INVITE_CARD_KEY = 'nolista.inviteCardDismissed';
 
 // "Not now" on the name prompt lasts until the app is closed.
 let namePromptDismissed = false;
@@ -53,6 +57,15 @@ export default function Home() {
   const [nameOpen, setNameOpen] = useState(false);
   const [activity, setActivity] = useState<ActivityGroup[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
+  const [myCode, setMyCode] = useState<string | null>(null);
+  // Starts hidden so it doesn't flash before the stored flag is read.
+  const [inviteCardDismissed, setInviteCardDismissed] = useState(true);
+
+  useEffect(() => {
+    AsyncStorage.getItem(INVITE_CARD_KEY)
+      .then((v) => setInviteCardDismissed(v === '1'))
+      .catch(() => setInviteCardDismissed(false));
+  }, []);
 
   // Runs on first show and every time you come back to Home (e.g. from a
   // board), so counts and names stay current.
@@ -175,16 +188,43 @@ export default function Home() {
     setActivity([]);
   }
 
+  function dismissInviteCard() {
+    setInviteCardDismissed(true);
+    AsyncStorage.setItem(INVITE_CARD_KEY, '1').catch(() => {});
+  }
+
+  async function copyCode() {
+    if (!myCode) return;
+    await Clipboard.setStringAsync(myCode);
+    showAlert('Copied', `Your code ${myCode} is on the clipboard.`);
+  }
+
+  async function sendInviteMessage() {
+    if (!myCode) return;
+    const message = inviteMessage(myCode, { web: WEB_URL, android: ANDROID_TEST_URL });
+    if (Platform.OS === 'web') {
+      await Clipboard.setStringAsync(message);
+      showAlert('Message copied', 'Paste it into WhatsApp, SMS or email.');
+      return;
+    }
+    try {
+      await Share.share({ message });
+    } catch {
+      // Closing the share sheet isn't an error worth showing.
+    }
+  }
+
   async function loadProfile() {
     const { data: userData } = await supabase.auth.getUser();
     if (!userData.user) return;
     setMyId(userData.user.id);
     const { data } = await supabase
       .from('profiles')
-      .select('is_premium, display_name')
+      .select('is_premium, display_name, handle')
       .eq('id', userData.user.id)
       .single();
     setIsPremium(data?.is_premium ?? false);
+    setMyCode(data?.handle ?? null);
     // New users, and existing ones who never set a name, get asked once per app start.
     if (data && !data.display_name && !namePromptDismissed) setNameOpen(true);
   }
@@ -324,6 +364,10 @@ export default function Home() {
 
   const unreadCount = pendingInvites.length + activity.reduce((n, g) => n + g.titles.length, 0);
 
+  const showInviteCard =
+
+    !inviteCardDismissed && !!myCode && !loading && !boards.some((b) => b.memberNames.length > 0);
+
   return (
     <View style={styles.container}>
       <BellPanel
@@ -389,6 +433,35 @@ export default function Home() {
         data={sortBoards(boards, myId)}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          showInviteCard ? (
+            <View style={styles.togetherCard}>
+              <View style={styles.togetherTop}>
+                <Ionicons name="people-outline" size={22} color={colors.sproutDark} />
+                <Text style={styles.togetherTitle}>Nolista is better together</Text>
+                <Pressable onPress={dismissInviteCard} hitSlop={10} accessibilityLabel="Hide">
+                  <Ionicons name="close" size={20} color={colors.muted} />
+                </Pressable>
+              </View>
+              <Text style={styles.togetherText}>
+                Share a board and you both see the same list, live. Send your code to family, or ask
+                for theirs and share from any board.
+              </Text>
+              <View style={styles.togetherActions}>
+                <Pressable style={styles.codePill} onPress={copyCode} accessibilityLabel="Copy your code">
+                  <Text style={styles.codeLabel}>Your code</Text>
+                  <Text style={styles.codeValue}>{myCode}</Text>
+                  <Ionicons name="copy-outline" size={15} color={colors.sproutDark} />
+                </Pressable>
+                <Pressable style={styles.sendBtn} onPress={sendInviteMessage}>
+                  <Ionicons name="paper-plane-outline" size={15} color={colors.onAccent} />
+                  <Text style={styles.sendText}>Send</Text>
+                </Pressable>
+              </View>
+              <Text style={styles.togetherNote}>New to Nolista? The family admin adds their email first.</Text>
+            </View>
+          ) : undefined
+        }
         renderItem={({ item }) => {
           const accent = boardAccent(item.type, colors);
           const icon = BOARD_ICONS[item.type] ?? BOARD_ICONS.custom;
@@ -509,6 +582,34 @@ const useStyles = makeStyles((colors) => ({
   inviteAcceptText: { fontFamily: Brand.fonts.bodyBold, color: colors.onAccent, fontSize: 13 },
   inviteDecline: { borderWidth: 1.4, borderColor: colors.marigoldDark, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 16 },
   inviteDeclineText: { fontFamily: Brand.fonts.bodyBold, color: colors.marigoldDark, fontSize: 13 },
+  togetherCard: { backgroundColor: colors.sproutTint, borderRadius: 18, padding: 16 },
+  togetherTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  togetherTitle: { flex: 1, fontFamily: Brand.fonts.display, fontSize: 17, color: colors.sproutDark },
+  togetherText: { fontFamily: Brand.fonts.body, fontSize: 13.5, color: colors.ink, marginTop: 8, lineHeight: 19 },
+  togetherActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  codePill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.card,
+    borderRadius: 12,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  codeLabel: { fontFamily: Brand.fonts.body, fontSize: 12, color: colors.muted },
+  codeValue: { flex: 1, fontFamily: Brand.fonts.bodyBold, fontSize: 16, letterSpacing: 1.5, color: colors.ink },
+  sendBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.sprout,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  sendText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: colors.onAccent },
+  togetherNote: { fontFamily: Brand.fonts.body, fontSize: 11.5, color: colors.muted, marginTop: 10 },
   newBoardBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 14 },
   newBoardText: { fontFamily: Brand.fonts.bodyBold, fontSize: 14, color: colors.sprout },
 }));
