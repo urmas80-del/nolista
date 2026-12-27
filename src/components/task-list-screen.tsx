@@ -39,7 +39,7 @@ import {
   upsertById,
 } from '@/utils/task-list';
 import { listAsText } from '@/utils/list-text';
-import { sharedWithLabel } from '@/utils/names';
+import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
 import { supabase } from '../../lib/supabase';
 
@@ -146,6 +146,30 @@ export default function TaskListScreen({
   // Items someone else added since your last visit (or live while you look)
   // glow briefly. Last visit per board is kept on this phone.
   const [glowIds, setGlowIds] = useState<Set<string>>(() => new Set());
+  // Who added what, on shared boards: names of other people by user id
+  // (same naming as the board faces, so colours match).
+  const [authorNames, setAuthorNames] = useState<Record<string, string>>({});
+  const isShared = (board.member_names?.length ?? 0) > 0;
+  const missingAuthors = isShared
+    ? [...new Set(tasks.map((t) => t.created_by).filter((id): id is string => !!id && id !== myId))]
+        .filter((id) => !(id in authorNames))
+        .sort()
+        .join(',')
+    : '';
+  useEffect(() => {
+    if (!missingAuthors) return;
+    const ids = missingAuthors.split(',');
+    supabase
+      .from('profiles')
+      .select('id, display_name, email')
+      .in('id', ids)
+      .then(({ data }) => {
+        // People you no longer share a board with can't be read: no badge.
+        const found: Record<string, string> = Object.fromEntries(ids.map((id) => [id, '']));
+        (data ?? []).forEach((p) => (found[p.id] = personName(p)));
+        setAuthorNames((current) => ({ ...current, ...found }));
+      });
+  }, [missingAuthors]);
   const [lastSeen, setLastSeen] = useState<{ value: string | null } | null>(null);
   const glowChecked = useRef(false);
   const myIdRef = useRef<string | null>(null);
@@ -344,6 +368,9 @@ export default function TaskListScreen({
 
     if (data) {
       upsertTask(data);
+      // The database puts new items above the done ones, shifting those down
+      // if needed; refetch so the shifted positions show right away.
+      if (tasks.some((t) => t.is_done && t.position <= data.position)) loadTasks(false);
     }
   }
 
@@ -794,6 +821,7 @@ export default function TaskListScreen({
             <TaskRow
               item={item}
               glow={glowIds.has(item.id)}
+              author={isShared && item.created_by && item.created_by !== myId ? authorNames[item.created_by] || null : null}
               onToggle={toggleTask}
               onPickDate={setDateTarget}
               onDelete={confirmDelete}
@@ -933,12 +961,15 @@ export default function TaskListScreen({
 function TaskRow({
   item,
   glow,
+  author,
   onToggle,
   onPickDate,
   onDelete,
 }: {
   item: Task;
   glow: boolean;
+  /** Name of whoever added it, when that's someone else on a shared board. */
+  author: string | null;
   onToggle: (task: Task) => void;
   onPickDate: (task: Task) => void;
   onDelete: (task: Task) => void;
@@ -1002,6 +1033,11 @@ function TaskRow({
             </View>
           )}
         </View>
+        {author && (
+          <View style={item.is_done ? { opacity: 0.45 } : undefined} accessibilityLabel={`Added by ${author}`}>
+            <MemberFaces names={[author]} ring={colors.paper} size={20} max={1} />
+          </View>
+        )}
       </Pressable>
       {!item.is_done && !item.due_date && (
         <Pressable

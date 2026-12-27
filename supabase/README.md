@@ -18,6 +18,7 @@ triggers) goes into a new migration file, never only into the dashboard.
 | `migrations/20261123000000_task_positions.sql` | Drag-to-reorder: `tasks.position`, new and moved items go to the end. |
 | `migrations/20261224000000_invite_codes.sql` | Invite codes: `profiles.handle`, `invite_by_handle()` RPC, `board_invites` on Realtime. |
 | `migrations/20261225000000_due_time.sql` | Reminder time per item: `tasks.due_time`; repeating items keep their time. |
+| `migrations/20261227000000_new_items_above_done.sql` | New open items go after the last open item, above done ones. |
 | `tools/inspect-schema.sql` | Read-only export of the live schema, for comparing against these files. |
 | `tools/audit-before-hardening.sql` | Read-only check to run before the hardening migration. |
 
