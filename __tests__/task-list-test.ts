@@ -1,4 +1,11 @@
-import { moveItem, newSinceLastVisit, removeById, sortByPosition, upsertById } from '@/utils/task-list';
+import {
+  moveItem,
+  newSinceLastVisit,
+  removeById,
+  sortByPosition,
+  toggleDone,
+  upsertById,
+} from '@/utils/task-list';
 
 type Item = { id: string; title: string; is_done: boolean };
 
@@ -108,5 +115,35 @@ describe('newSinceLastVisit', () => {
 
   it('marks nothing on the first visit', () => {
     expect(newSinceLastVisit([row('a', 'wife', '2026-12-20T11:00:00Z')], 'me', null)).toEqual([]);
+  });
+});
+
+describe('toggleDone', () => {
+  const t = (id: string, position: number, is_done = false) => ({ id, position, is_done });
+  const order = (items: { id: string; position: number }[]) => sortByPosition(items).map((i) => i.id);
+
+  it('moves a ticked item below the last open item, above older done ones', () => {
+    const items = [t('a', 1024), t('b', 2048), t('c', 3072), t('old', 4096, true)];
+    const { items: next, moved } = toggleDone(items, 'a');
+    expect(moved.is_done).toBe(true);
+    expect(order(next)).toEqual(['b', 'c', 'a', 'old']);
+  });
+
+  it('moves an unticked item to the end of the open items', () => {
+    const items = [t('a', 1024), t('b', 2048), t('x', 3072, true), t('y', 4096, true)];
+    const { items: next, moved } = toggleDone(items, 'y');
+    expect(moved.is_done).toBe(false);
+    expect(order(next)).toEqual(['a', 'b', 'y', 'x']);
+  });
+
+  it('keeps the position when the item is already in place', () => {
+    const items = [t('a', 1024), t('b', 2048), t('x', 3072, true)];
+    const { moved } = toggleDone(items, 'b');
+    expect(moved).toEqual({ id: 'b', position: 2048, is_done: true });
+  });
+
+  it('works when every item is done or none are', () => {
+    expect(order(toggleDone([t('a', 1024), t('b', 2048)], 'a').items)).toEqual(['b', 'a']);
+    expect(order(toggleDone([t('a', 1024, true), t('b', 2048, true)], 'b').items)).toEqual(['b', 'a']);
   });
 });

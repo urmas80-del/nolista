@@ -87,3 +87,32 @@ export function newSinceLastVisit(
     )
     .map((t) => t.id);
 }
+
+/**
+ * Tick or untick an item and move it to just below the last open item, so
+ * open items stay on top and done ones collect underneath (most recently
+ * ticked first). Unticking also lands at the end of the open items.
+ * Returns the reordered list like moveItem (save `moved`, or every item
+ * when `renumber`).
+ */
+export function toggleDone<T extends Positioned & { is_done: boolean }>(
+  items: T[],
+  id: string
+): { items: T[]; moved: T; renumber: boolean } {
+  const sorted = sortByPosition(items);
+  const from = sorted.findIndex((t) => t.id === id);
+  if (from < 0) throw new Error(`toggleDone: no item ${id}`);
+  const flipped = { ...sorted[from], is_done: !sorted[from].is_done };
+  const withFlipped = sorted.map((t, i) => (i === from ? flipped : t));
+
+  // Where it goes once taken out: right after the last open item.
+  const others = withFlipped.filter((_, i) => i !== from);
+  let lastOpen = -1;
+  others.forEach((t, i) => {
+    if (!t.is_done) lastOpen = i;
+  });
+  const to = lastOpen + 1;
+
+  if (to === from) return { items: withFlipped, moved: flipped, renumber: false };
+  return moveItem(withFlipped, from, to);
+}

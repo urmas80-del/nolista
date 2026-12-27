@@ -29,7 +29,14 @@ import DueDatePicker, { type PickedDue } from '@/components/due-date-picker';
 import { dueLabel, dueStatus, timeLabel, type DueStatus } from '@/utils/due-dates';
 import { onDueDateSet, requestReminderSync } from '@/utils/reminders';
 import { friendlyError } from '@/utils/errors';
-import { moveItem, newSinceLastVisit, removeById, sortByPosition, upsertById } from '@/utils/task-list';
+import {
+  moveItem,
+  newSinceLastVisit,
+  removeById,
+  sortByPosition,
+  toggleDone,
+  upsertById,
+} from '@/utils/task-list';
 import { listAsText } from '@/utils/list-text';
 import { sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
@@ -337,16 +344,25 @@ export default function TaskListScreen({
     }
   }
 
+  // Ticking moves the item below the last open one (unticking: to the end
+  // of the open items), so open items stay on top for everyone.
   async function toggleTask(task: Task) {
-    upsertTask({ ...task, is_done: !task.is_done });
-    const { error } = await supabase
-      .from('tasks')
-      .update({ is_done: !task.is_done })
-      .eq('id', task.id);
+    const { items, moved, renumber } = toggleDone(tasks, task.id);
+    setTasks(items);
 
-    if (error) {
-      upsertTask(task); // roll back the optimistic tick
-      showAlert('Could not update item', friendlyError(error));
+    const updates = renumber
+      ? items.map((t) =>
+          supabase
+            .from('tasks')
+            .update(t.id === moved.id ? { is_done: moved.is_done, position: t.position } : { position: t.position })
+            .eq('id', t.id)
+        )
+      : [supabase.from('tasks').update({ is_done: moved.is_done, position: moved.position }).eq('id', task.id)];
+    const failed = (await Promise.all(updates)).find((r) => r.error);
+
+    if (failed?.error) {
+      loadTasks(false); // back to the saved state
+      showAlert('Could not update item', friendlyError(failed.error));
       return;
     }
 
