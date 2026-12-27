@@ -14,6 +14,7 @@ import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import BellPanel from '@/components/bell-panel';
+import { firstName, greeting, todayLabel } from '@/utils/greeting';
 import { copyInviteCode, sendInviteMessage } from '@/utils/share-invite';
 import { groupActivity, unreadActivity, type ActivityGroup, type ActivityItem } from '@/utils/activity';
 
@@ -56,6 +57,7 @@ export default function Home() {
   const [activity, setActivity] = useState<ActivityGroup[]>([]);
   const [bellOpen, setBellOpen] = useState(false);
   const [myCode, setMyCode] = useState<string | null>(null);
+  const [myName, setMyName] = useState<string | null>(null);
   // Starts hidden so it doesn't flash before the stored flag is read.
   const [inviteCardDismissed, setInviteCardDismissed] = useState(true);
 
@@ -202,6 +204,7 @@ export default function Home() {
       .single();
     setIsPremium(data?.is_premium ?? false);
     setMyCode(data?.handle ?? null);
+    setMyName(firstName(data?.display_name));
     // New users, and existing ones who never set a name, get asked once per app start.
     if (data && !data.display_name && !namePromptDismissed) setNameOpen(true);
   }
@@ -370,8 +373,10 @@ export default function Home() {
         onClose={closeBell}
       />
       <View style={styles.titleRow}>
-  <Text style={styles.title}>Nolista</Text>
-  <View style={{ flex: 1 }} />
+  <View style={{ flex: 1 }}>
+    <Text style={styles.greeting}>{myName ? `${greeting()},` : greeting()}</Text>
+    {myName && <Text style={styles.title} numberOfLines={1}>{myName}</Text>}
+  </View>
   <Pressable onPress={openBell} hitSlop={10} accessibilityLabel={`${unreadCount} notifications`}>
     <Ionicons
       name={unreadCount > 0 ? 'notifications' : 'notifications-outline'}
@@ -385,7 +390,7 @@ export default function Home() {
     )}
   </Pressable>
 </View>
-<Text style={styles.subtitle}>family, made simple</Text>
+<Text style={styles.subtitle}>{todayLabel()}</Text>
 
       {pendingInvites.map((invite) => (
         <View key={invite.id} style={styles.inviteBanner}>
@@ -494,7 +499,10 @@ export default function Home() {
           namePromptDismissed = true;
           setNameOpen(false);
         }}
-        onSaved={() => setNameOpen(false)}
+        onSaved={() => {
+          setNameOpen(false);
+          loadProfile();
+        }}
       />
     </View>
   );
@@ -505,6 +513,7 @@ const useStyles = makeStyles((colors) => ({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: colors.stone },
   errorText: { fontFamily: Brand.fonts.display, fontSize: 18, color: colors.ink },
   titleRow: { flexDirection: 'row', alignItems: 'center' },
+  greeting: { fontFamily: Brand.fonts.body, fontSize: 15, color: colors.muted },
   title: { fontFamily: Brand.fonts.displayItalic, fontSize: 30, color: colors.ink },
   subtitle: { fontFamily: Brand.fonts.body, fontSize: 13, color: colors.muted, marginTop: 4, marginBottom: 20 },
   list: { gap: 16, paddingBottom: 20 },
