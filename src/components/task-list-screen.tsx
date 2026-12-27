@@ -10,6 +10,7 @@ import {
   Share,
   Platform,
   Animated,
+  AppState,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
@@ -41,6 +42,7 @@ import {
 import { listAsText } from '@/utils/list-text';
 import { personName, sharedWithLabel } from '@/utils/names';
 import { showAlert } from '@/utils/dialog';
+import { hereLabel, othersHere, type PresenceState } from '@/utils/presence';
 import { supabase } from '../../lib/supabase';
 
 type Task = {
@@ -150,6 +152,52 @@ export default function TaskListScreen({
   // (same naming as the board faces, so colours match).
   const [authorNames, setAuthorNames] = useState<Record<string, string>>({});
   const isShared = (board.member_names?.length ?? 0) > 0;
+  // Names of the other people who have this board open right now.
+  const [hereNow, setHereNow] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (board.type === 'focus') return;
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let name = '';
+
+    function track() {
+      if (channel && AppState.currentState === 'active') channel.track({ name }).catch(() => {});
+    }
+
+    (async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!data.user || !active) return;
+      const myId = data.user.id;
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('display_name, email')
+        .eq('id', myId)
+        .maybeSingle();
+      if (!active) return;
+      name = personName(profile ?? { email: data.user.email });
+      // One presence key per person, so two devices count once.
+      const ch = supabase.channel(`presence:${board.id}`, { config: { presence: { key: myId } } });
+      channel = ch;
+      ch.on('presence', { event: 'sync' }, () => {
+        if (active) setHereNow(othersHere(ch.presenceState() as PresenceState, myId));
+      }).subscribe((status) => {
+        if (status === 'SUBSCRIBED') track();
+      });
+    })();
+
+    // Leave while the app is in the background, come back when it returns.
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') track();
+      else channel?.untrack().catch(() => {});
+    });
+
+    return () => {
+      active = false;
+      sub.remove();
+      if (channel) supabase.removeChannel(channel);
+    };
+  }, [board.id, board.type]);
   const missingAuthors = isShared
     ? [...new Set(tasks.map((t) => t.created_by).filter((id): id is string => !!id && id !== myId))]
         .filter((id) => !(id in authorNames))
@@ -776,6 +824,15 @@ export default function TaskListScreen({
                 </Text>
               </View>
             )}
+            {hereNow.length > 0 && (
+              <View style={styles.hereRow}>
+                <View style={styles.hereDot} />
+                <MemberFaces names={hereNow} ring={colors.paper} size={18} />
+                <Text style={styles.hereText} numberOfLines={1}>
+                  {hereLabel(hereNow)}
+                </Text>
+              </View>
+            )}
             <Text style={styles.count}>{doneCount} of {tasks.length} done</Text>
           </View>
           {/* Two different kinds of sharing:
@@ -1094,6 +1151,9 @@ const useStyles = makeStyles((colors) => ({
   dropdownItemText: { fontFamily: Brand.fonts.body, fontSize: 14, color: colors.ink },
   dropdownItemDanger: { color: colors.danger },
   sharedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  hereRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  hereDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.sprout },
+  hereText: { flex: 1, fontFamily: Brand.fonts.bodyBold, fontSize: 12, color: colors.sproutDark },
   invitePill: {
     flexDirection: 'row',
     alignItems: 'center',
