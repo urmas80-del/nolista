@@ -26,9 +26,21 @@ export default function AuthScreen() {
   async function sendCode() {
     setLoading(true);
     setErrorMsg('');
-    const { error } = await supabase.auth.signInWithOtp({ email: trimmedEmail });
+    // Sign-ups are closed (family app): only existing accounts get a code.
+    const { error } = await supabase.auth.signInWithOtp({
+      email: trimmedEmail,
+      options: { shouldCreateUser: false },
+    });
     if (error) {
-      setErrorMsg(error.message);
+      const notRegistered =
+        error.code === 'otp_disabled' ||
+        error.code === 'signup_disabled' ||
+        /signups? not allowed/i.test(error.message);
+      setErrorMsg(
+        notRegistered
+          ? "This email isn't registered for Nolista. Ask the family admin to add you."
+          : error.message
+      );
     } else {
       setCode('');
       setStage('code');
